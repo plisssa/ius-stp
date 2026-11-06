@@ -11,7 +11,6 @@
 
 ```
 README.md                    — этот файл
-constitution.md              — принципы P1–P7
 docs/
   01-process-analysis.md     — объект, роли, BR-01…23, статусы, AS-IS/TO-BE, ASM, выбор нотации и CASE
   02-requirements.md         — ФТ-01…33, KPI-01…11, НФТ-01…15
@@ -20,7 +19,8 @@ docs/
   05-traceability.md         — EARS → элемент BPMN → компонент архитектуры
 models/
   stp-process.bpmn           — BPMN 2.0, открывать в Camunda Modeler или на demo.bpmn.io
-specs/                       — появится после соответствующий шаг: spec.md, plan.md, tasks.md
+specs/constitution.md — принципы P1–P7
+specs/                       — артефакты SDD-цикла: spec.md, plan.md, tasks.md
 ```
 
 ## Схема идентификаторов
@@ -33,7 +33,7 @@ specs/                       — появится после соответст�
 | ФТ / НФТ / KPI | Требования и показатели | `docs/02` |
 | EARS-xx | Ключевое требование в EARS | `docs/03` |
 | ИИ-xx | Требование к ИИ-компоненту | `docs/04` |
-| P1–P7 | Принцип constitution | `constitution.md` |
+| P1–P7 | Принцип constitution | `specs/constitution.md` |
 | T_ / GW_ / ICE_ … | Элементы BPMN-модели | `models/stp-process.bpmn` |
 | C- / MCP- | Предварительные компоненты архитектуры | `docs/05` §5.1 |
 
