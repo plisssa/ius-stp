@@ -354,7 +354,8 @@ async function engineerTicket(id, box, quiet) {
   const a4done = t.proposals.find(p => p.kind === 'A4' && p.decision && p.decision !== 'Устарело');
 
   // --- 2. Предложения ИИ
-  const decided = p => h('span', {class: 'state done', tip: `Решение принял(а) ${p.decided_by} ${fmt(p.decided_at)}`}, `${p.decision.toLowerCase()}: ${p.decided_by}`);
+  const DONE = {'Принять': 'принято', 'Изменить': 'изменено', 'Отклонить': 'отклонено'};
+  const decided = p => h('span', {class: 'state done' + (p.decision === 'Отклонить' ? ' rejected' : ''), tip: `Решение: ${DONE[p.decision] || p.decision}, ${p.decided_by}, ${fmt(p.decided_at)}`}, `${DONE[p.decision] || p.decision} · ${p.decided_by}`);
   const waiting = () => h('span', {class: 'state wait', tip: 'Предложение ещё не применено и ждёт вашего решения'}, 'ждёт решения');
   const ai = [];
   if (a1) {
