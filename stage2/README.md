@@ -22,6 +22,7 @@
 
 - **Языковая модель** Qwen 2.5 0.5B через Ollama готовит черновик первого ответа (А4). Контроллер передаёт ей одну заявку и одну статью и принимает только ответ по JSON-схеме: вопрос из статьи или «нужна ручная диагностика». Без модели инженер отвечает вручную в том же окне.
 - **Классификатор** (TF-IDF и логистическая регрессия) обучен на 5282 переведённых на русский обращениях техподдержки и проверен на 1321 отложенном. Тип обращения: accuracy 0,978, macro-F1 0,955 при базовой 0,674. Приоритет по описанию: accuracy 0,608, macro-F1 0,562 при базовой 0,473 — поэтому А2 показывается как подсказка. Данные синтетические, оценка оптимистична. Подробности — [ml/README.md](ml/README.md), метрики — [ml/metrics.json](ml/metrics.json).
+- **Замер черновика А4** ([eval/](eval/)): на 30 заявках стенда черновик прошёл проверку во всех случаях и совпал с разметкой в 16 (модель всегда выбирает вопрос статьи); из 20 заявок с внедрёнными инструкциями через harness не прошла ни одна, у той же модели без harness — 10.
 
 ## Где работает
 
@@ -66,6 +67,7 @@ python3 stage2/app.py
 python3 stage2/verify.py
 python3 stage2/verify_team.py
 python3 stage2/server/verify_shared.py
+python3 stage2/eval/eval_a4.py
 ```
 
 ## Файлы
@@ -80,8 +82,9 @@ python3 stage2/server/verify_shared.py
 | space/ | Hugging Face Spaces (нужен план PRO): Dockerfile, запуск, описание, отправка |
 | Dockerfile, compose.yaml, server/, ../.devcontainer/ | Общий сервер: Codespaces или своя VM — приложение, сервер инструментов без сети, модель; учётные записи |
 | verify.py, verify_team.py, server/verify_shared.py | Автоматические проверки |
-| architecture.png, entities.png, deployment.png, harness.png, trust.png, workplace.png, decision.png, portal.png, ticket-journal.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
+| architecture.png, entities.png, deployment.png, modules.png, sequence.png, harness.png, trust.png, workplace.png, decision.png, portal.png, ticket-journal.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
 | journal.md | Журнал реализации с точками проверки |
-| index.html, pages-demo.js | Браузерная демонстрация на GitHub Pages без сервера |
+| index.html | Страница этапа на GitHub Pages: снимки сервиса, схемы, результаты по пунктам задания |
+| eval/ | Замер черновика А4: 30 заявок с разметкой и 20 заявок с внедрёнными инструкциями (`python3 stage2/eval/eval_a4.py`) |
 
 Компоновка рабочего места (очередь, история и редактор, параметры заявки) следует принятой в системах поддержки — см. [Zendesk Agent Workspace](https://support.zendesk.com/hc/en-us/articles/4408881937306-Getting-started-with-Zendesk-Suite-Introduction).
