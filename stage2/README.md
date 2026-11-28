@@ -80,7 +80,7 @@ python3 stage2/server/verify_shared.py
 | space/ | Hugging Face Spaces (нужен план PRO): Dockerfile, запуск, описание, отправка |
 | Dockerfile, compose.yaml, server/, ../.devcontainer/ | Общий сервер: Codespaces или своя VM — приложение, сервер инструментов без сети, модель; учётные записи |
 | verify.py, verify_team.py, server/verify_shared.py | Автоматические проверки |
-| architecture.png, entities.png, deployment.png, harness.png, trust.png, workplace.png, decision.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
+| architecture.png, entities.png, deployment.png, harness.png, trust.png, workplace.png, decision.png, portal.png, ticket-journal.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
 | journal.md | Журнал реализации с точками проверки |
 | index.html, pages-demo.js | Браузерная демонстрация на GitHub Pages без сервера |
 
