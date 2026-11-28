@@ -73,3 +73,21 @@
 | BR-23 | — | ФТ-27, ФТ-28, ФТ-29 |
 
 BR-14, BR-22 и BR-23 покрыты функциональными требованиями (ФТ); отдельных требований EARS для них нет, так как в EARS вынесены 15 ключевых требований (по заданию — 10–15).
+
+## 5.4. Модули кода учебного сервиса (этап 2, задача T085)
+
+Реализация выполнена на этапе 2 в папке `stage2/` (описание — `stage2/README.md`, схема модулей — `stage2/modules.png`). Эскалация и рекомендация исполнителя (C-DESK для EARS-08, EARS-09, EARS-13, MCP-STAFF) остаются в архитектуре и макете.
+
+| Компонент | Модуль и функции | Проверка |
+|---|---|---|
+| C-PORTAL | `web/app.js` (портал клиента); `app.py`: `register`, `client_action` | verify_team.py, verify.py |
+| C-DESK | `web/app.js` (очередь, карточка заявки, решения); `app.py`: `decide`, `set_type`, `reply`, `close` | verify.py, verify_team.py |
+| C-TICKET | `app.py`: `register`, `next_number`, `engineer_answer`, `close`, `client_action` | verify.py |
+| C-SLA | `app.py`: `deadline`, `working_days_between`, `sla_tick`, `sla_worker`; `sla.json` | verify.py |
+| C-NOTIFY | `app.py`: `notify`, `notify_engineers_email` (журнал писем и Slack) | verify.py, verify_team.py |
+| C-BUS | `app.py`: `tx` — уведомление записывается в той же транзакции, что и изменение заявки | verify_shared.py |
+| C-REF | `sla.json`, `data.json` (статьи базы знаний) | verify.py |
+| C-REPORT | `app.py`: `reports` | verify.py, verify_team.py |
+| C-AUDIT | `app.py`: `audit`; таблица `audit` | verify.py |
+| C-AGENT | `app.py`: `suggest`, `invoke`, `read_tool`, `classify`; `classifier.py`, `ml/model.json` | verify.py, verify_shared.py, eval/eval_a4.py |
+| MCP-TICKETS, MCP-KB | `mcp_stdio.py`, `read-only.sb`, `server/mcp_service.py`; манифест `tools.json` | verify.py, verify_shared.py |
