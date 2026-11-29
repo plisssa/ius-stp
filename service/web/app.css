@@ -191,3 +191,21 @@ th{font-size:12px;color:var(--dim);border-top:0}
 .composer .steps{flex:1}
 textarea.from-ai{border:1.5px dashed var(--ai-line);background:#fbf8ff}
 .state.done.rejected{background:var(--red-bg);color:var(--red)}
+
+/* переход на главную, новые ответы, письма клиенту, имитация клиента */
+.home{display:flex;align-items:center;gap:10px;color:#fff;text-decoration:none;border-radius:8px;padding:4px 6px;margin-left:-6px}
+.home:hover{background:#2f594d}
+.new-chip{font-size:11px;font-weight:700;color:var(--client);background:var(--client-bg);border:1px solid var(--client-line);border-radius:5px;padding:1px 6px;white-space:nowrap}
+.mine .item.fresh{border-color:var(--client-line);box-shadow:inset 4px 0 var(--client)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;border-radius:0;background:#fff;padding:5px 10px;font-size:13px;font-weight:600;color:var(--dim);cursor:pointer}
+.seg button+button{border-left:1px solid var(--line)}
+.seg button.on{background:var(--mint);color:var(--teal)}
+.mail{border-top:1px solid var(--line);padding-top:8px}
+.mail p{font-size:14px;margin-top:2px}
+.note.to-client .chan.email{background:#e4eef9}
+.demo-client{border:1px dashed var(--client-line);background:var(--client-bg)}
+.demo-client>*+*{margin-top:10px}
+.log li.log-client{border-left-color:var(--client-line)}
+button.new-chip{cursor:pointer}
+@media (max-width:1100px){.product{display:none}}

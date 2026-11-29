@@ -16,6 +16,7 @@ with tempfile.TemporaryDirectory() as directory, ThreadingHTTPServer(("127.0.0.1
     app.DB = str(Path(directory) / "team.sqlite")
     app.ACCOUNTS = app.load_accounts(USERS)
     app.ORIGIN = f"http://127.0.0.1:{server.server_port}"
+    app.DEMO_HISTORY = False
     app.init()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     cookies = {}
@@ -58,8 +59,9 @@ with tempfile.TemporaryDirectory() as directory, ThreadingHTTPServer(("127.0.0.1
     tid = created["id"]
     assert request("engineer1", "/api/tickets", new)[0] == 404  # у инженера нет роли клиента
     assert request("client1", "/api/tickets")[0] == 403  # клиенту недоступна очередь инженера
-    assert [t["id"] for t in request("client1", "/api/tickets?view=client")[1]] == [tid]
-    assert request("client2", "/api/tickets?view=client")[1] == []
+    portal = request("client1", "/api/tickets?view=client")[1]
+    assert portal[0]["id"] == tid and [t["id"] for t in portal if t["mine"]] == [tid]
+    assert tid not in [t["id"] for t in request("client2", "/api/tickets?view=client")[1]]
     assert request("client2", f"/api/tickets/{tid}?view=client")[0] == 404
     detail = request("client1", f"/api/tickets/{tid}?view=client")[1]
     assert "log" not in detail and "proposals" not in detail
@@ -77,6 +79,8 @@ with tempfile.TemporaryDirectory() as directory, ThreadingHTTPServer(("127.0.0.1
     kinds = {n["kind"] for n in request("engineer1", "/api/notifications")[1]}
     assert {"Новая заявка", "Смена статуса", "Обновление заявки"} <= kinds
     assert request("client1", "/api/notifications")[0] == 404
+    mail = request("client1", "/api/notifications?view=client")[1]
+    assert {"Заявка зарегистрирована", "Ответ инженера"} <= {n["kind"] for n in mail} and all(n["ticket"] != "ES-9201" for n in mail)
     report = request("engineer1", "/api/reports?from=2020-01-01&to=2030-12-31")[1]
     assert report["kpi"]["answered"] == 1 and dict(report["by_type"]).get("Ошибка", 0) >= 1
     print("Уведомления и отчёты доступны инженеру и не доступны клиенту")
