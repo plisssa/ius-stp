@@ -11,6 +11,8 @@ from zoneinfo import ZoneInfo
 import app
 import classifier
 
+app.DEMO_HISTORY = False  # основная проверка — на чистых данных; история проверяется отдельно в конце
+
 with tempfile.TemporaryDirectory() as directory:
     app.DB = str(Path(directory) / "test.sqlite")
     app.init()
@@ -121,4 +123,33 @@ with tempfile.TemporaryDirectory() as directory:
     assert report["kpi"]["types"]["Изменить"] == 1 and report["kpi"]["drafts"]["Принять"] == 1 and report["kpi"]["drafts"]["Отклонить"] == 1
     assert any(row[0] == "Клиент Один" for row in report["unsatisfied"])
     print("Отчёты: решения по А1 и А4 учтены, отчёт о неудовлетворённых заявках строится")
+    db.close()
+
+with tempfile.TemporaryDirectory() as directory:
+    app.DB, app.DEMO_HISTORY = str(Path(directory) / "history.sqlite"), True
+    app.init()
+    db = app.connect()
+    states = dict(db.execute("SELECT status, count(*) FROM tickets WHERE registered < ? GROUP BY status", (time.time() - 3600,)).fetchall())
+    assert states.get(app.CLOSED, 0) >= 10 and states.get(app.WAIT_CUSTOMER, 0) >= 10 and states.get(app.WAIT_SUPPORT, 0) >= 10, states
+    assert all(r[0] <= time.time() for r in db.execute("SELECT at FROM messages UNION ALL SELECT at FROM notifications"))
+    assert db.execute("SELECT count(*) FROM tickets WHERE breached=1").fetchone()[0] >= 8
+    closable = [r[0] for r in db.execute("SELECT id FROM tickets WHERE status=? AND answered < ?", (app.WAIT_CUSTOMER, time.time() - 6 * 86400))]
+    assert closable and app.working_days_between("ORG-A", app.ticket_row(db, closable[0])["answered"], time.time()) >= 3
+    kinds = {r[0] for r in db.execute("SELECT DISTINCT kind FROM notifications")}
+    assert {"Новая заявка", "Ответ инженера", "Обновление заявки", "Смена статуса", "Нарушение SLA", "Заявка закрыта"} <= kinds, kinds
+    report = app.reports(db, 0, time.time() + 86400)
+    assert report["kpi"]["answered"] >= 30 and report["kpi"]["sla_share"] is not None and report["kpi"]["drafts"]["Принять"] > 0
+    assert app.ticket_row(db, "ES-6001")["answered"] is None and app.ticket_row(db, "ES-9101")["answered"] is None
+    print("Демо-история: заявки во всех статусах, нарушения SLA, уведомления и показатели отчётов; контрольные заявки не затронуты")
+    with patch.object(app.LOCAL, "open", side_effect=TimeoutError):
+        text, source = app.simulate(db, closable[0], "Ответ", "Инженер Демо")
+    assert source == "шаблон" and app.ticket_row(db, closable[0])["status"] == app.WAIT_SUPPORT
+    try:
+        app.simulate(db, closable[0], "Помогло", "Инженер Демо")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Имитация оценки до ответа инженера")
+    assert db.execute("SELECT event FROM audit WHERE ticket=? ORDER BY rowid DESC", (closable[0],)).fetchone()[0] == "Имитация клиента"
+    print("Имитация клиента: ответ без модели — по шаблону, статус Waiting for support, запись в журнале")
     db.close()

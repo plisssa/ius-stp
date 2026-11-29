@@ -239,18 +239,40 @@ async function portal(selected) {
     field('body', 'Описание', 'Чем подробнее описание, тем точнее первый ответ. Пароли не указывайте.', body),
     h('div', {class: 'row spread'}, h('small', {}, S.name + ' · ' + S.org), h('button', {class: 'primary', type: 'submit', tip: 'Отправить обращение в поддержку'}, 'Send')));
   const side = h('section', {class: 'stack'});
+  const mailBox = h('div', {class: 'stack-s'});
   $('view').replaceChildren(
-    pageHead('Портал клиента', 'Создайте обращение и следите за ответом поддержки. Здесь видны заявки вашей организации.'),
-    h('div', {class: 'portal'}, form, side));
+    pageHead('Портал клиента', 'Создайте обращение и следите за ответом поддержки. Здесь видны заявки вашей организации и письма, которые она получила.'),
+    h('div', {class: 'portal'}, h('div', {class: 'stack'}, form, section('Письма клиенту', 'Письма, которые получают сотрудники вашей организации: регистрация заявки, ответ инженера, закрытие.', mailBox)), side));
+  const fresh = t => t.status === 'Waiting for customer' && t.last_role === 'engineer';
   const load = async () => {
-    const rows = await api('/api/tickets?view=client');
-    const list = rows.length ? h('div', {class: 'mine'}, rows.map(t => h('a', {href: '#/portal/' + t.id, class: 'item', 'aria-current': t.id === selected ? 'true' : false},
-      h('div', {class: 'row spread'}, h('span', {class: 'row'}, h('b', {}, t.id), prioPill(t.priority)), statusPill(t.status)),
-      h('strong', {}, t.title), h('small', {}, t.answered ? 'Инженер ответил' : 'Ответ до ' + fmt(t.deadline))))) :
-      h('p', {class: 'blank'}, 'Обращений пока нет. Заполните форму слева и нажмите «Send».');
-    const parts = [section('Обращения организации', 'Все заявки, созданные через портал сотрудниками вашей организации.', list)];
+    const [rows, mail] = await Promise.all([api('/api/tickets?view=client'), api('/api/notifications?view=client')]);
+    if (P.scope === null) P.scope = rows.some(t => t.mine) ? 'mine' : 'all';
+    const search = h('input', {type: 'search', placeholder: 'Номер или тема', value: P.search, 'aria-label': 'Поиск по заявкам'});
+    const scope = h('div', {class: 'seg', role: 'group', 'aria-label': 'Какие заявки показать'},
+      [['mine', 'Мои'], ['all', 'Вся организация'], ['answer', 'Есть ответ']].map(([v, l]) =>
+        h('button', {type: 'button', class: P.scope === v ? 'on' : '', 'aria-pressed': P.scope === v ? 'true' : 'false', onclick: () => { P.scope = v; load(); }}, l)));
+    const listBox = h('div', {class: 'mine'});
+    const draw = () => {
+      const q = P.search.trim().toLowerCase();
+      const shown = rows.filter(t => (P.scope === 'mine' ? t.mine : P.scope === 'answer' ? fresh(t) : true) && (!q || (t.id + ' ' + t.title).toLowerCase().includes(q)));
+      listBox.replaceChildren(...(shown.length ? shown.slice(0, 60).map(t => h('a', {href: '#/portal/' + t.id, class: 'item' + (fresh(t) ? ' fresh' : ''), 'aria-current': t.id === selected ? 'true' : false},
+        h('div', {class: 'row spread'}, h('span', {class: 'row'}, h('b', {}, t.id), prioPill(t.priority)), statusPill(t.status)),
+        h('strong', {}, t.title),
+        h('div', {class: 'row spread'}, h('small', {}, t.author_name), fresh(t) ? h('span', {class: 'new-chip', tip: 'Инженер ответил — нужен ваш ответ или оценка решения'}, 'новый ответ инженера') :
+          h('small', {}, t.status === 'Closed' ? 'закрыта: ' + t.close_reason : t.answered ? 'ждёт инженера' : 'ответ до ' + fmt(t.deadline)))))
+        : [h('p', {class: 'blank'}, P.scope === 'mine' ? 'У вас пока нет обращений. Заполните форму и нажмите «Send» или откройте «Вся организация».' : 'Нет заявок по этим условиям.')]));
+    };
+    search.addEventListener('input', () => { P.search = search.value; draw(); });
+    draw();
+    const waiting = rows.filter(fresh).length;
+    const parts = [section('Обращения организации', 'Заявки сотрудников вашей организации. «Мои» — созданные вами, «Есть ответ» — инженер ответил и ждёт вашей реакции.',
+      h('div', {class: 'row spread'}, scope, waiting ? h('button', {type: 'button', class: 'new-chip', onclick: () => { P.scope = 'answer'; load(); }, tip: 'Показать заявки, где инженер ответил и ждёт реакции клиента'}, 'ждут ответа клиента: ' + waiting) : null), search, listBox)];
     if (selected) parts.unshift(await clientTicket(selected));
     side.replaceChildren(...parts);
+    mailBox.replaceChildren(...(mail.length ? mail.slice(0, 12).map(n => h('div', {class: 'mail'},
+      h('div', {class: 'row spread'}, h('b', {}, n.kind), h('small', {}, fmt(n.at))),
+      h('small', {}, 'Кому: ' + n.recipients + ' · ', h('a', {href: '#/portal/' + n.ticket}, n.ticket)),
+      h('p', {}, n.text.split('\n').slice(1).join(' ') || n.text))) : [h('p', {class: 'blank'}, 'Писем пока нет.')]));
   };
   await load();
   timer = setInterval(() => { if (!document.hidden && !document.activeElement?.matches('textarea,input')) load().catch(() => {}); }, 20000);
@@ -278,6 +300,8 @@ async function clientTicket(id) {
     t.status === 'Closed' ? (reopen ? h('div', {class: 'stack'}, text, h('button', {onclick: act('Возобновить'), tip: 'Заявка вернётся в статус «Waiting for support», исполнитель сохранится (ASM-04).'}, 'Возобновить заявку')) : null) :
       h('div', {class: 'stack'}, text, h('div', {class: 'row'}, buttons)));
 }
+
+const P = {scope: null, search: ''};
 
 // ---------------------------------------------------------------- рабочее место инженера
 const Q = {search: '', status: 'open', priority: '', mine: false, ai: false, rows: []};
@@ -311,7 +335,8 @@ async function queue(selected) {
         h('div', {class: 'row spread'}, h('span', {class: 'row'}, prioPill(t.priority), h('small', {}, t.id + ' · ' + t.org)), slaBadge(t)),
         h('strong', {}, t.title),
         h('div', {class: 'row spread'}, h('span', {class: 'row'}, statusPill(t.status), h('small', {}, t.assignee || 'Unassigned')),
-          h('span', {class: 'row'}, t.ai.includes('A4') ? h('span', {class: 'ai-chip', tip: 'Черновик первого ответа от ИИ ждёт вашего решения'}, 'ИИ: черновик') : null,
+          h('span', {class: 'row'}, t.status === 'Waiting for support' && t.answered && t.last_role === 'client' ? h('span', {class: 'new-chip', tip: 'Клиент ответил или оценил решение — ход за инженером'}, 'клиент ответил') : null,
+            t.ai.includes('A4') ? h('span', {class: 'ai-chip', tip: 'Черновик первого ответа от ИИ ждёт вашего решения'}, 'ИИ: черновик') : null,
             t.ai.includes('A1') ? h('span', {class: 'ai-chip', tip: 'ИИ считает, что тип обращения отличается от указанного клиентом — проверьте'}, 'ИИ: другой тип') : null)));
     }) : [h('p', {class: 'blank'}, 'Нет заявок по этим условиям')]));
   };
@@ -427,6 +452,15 @@ async function engineerTicket(id, box, quiet) {
       text, origin, actions);
   }
 
+  // --- имитация клиента (для показа без второго участника)
+  const demo = t.status === 'Waiting for customer' ? h('section', {class: 'card demo-client'},
+    h('div', {class: 'row'}, h('span', {class: 'who-tag client'}, 'Клиент'), h('b', {}, 'Ответ клиента — для показа'),
+      info('Если клиента рядом нет, ответьте за него: сообщение уйдёт от имени автора заявки, статус сменится, в журнале будет запись «Имитация клиента». Текст ответа берётся из шаблона по категории заявки. Настоящий клиент отвечает в «Портале клиента».')),
+    h('div', {class: 'row'},
+      h('button', {onclick: run('simulate', () => ({action: 'Ответ'})), tip: 'Клиент присылает запрошенные сведения — статус «Waiting for support»'}, 'Клиент присылает сведения'),
+      h('button', {onclick: run('simulate', () => ({action: 'Помогло'})), tip: 'Клиент подтверждает решение — заявка закрывается с причиной «решено» (BR-22)'}, 'Клиент: помогло'),
+      h('button', {onclick: run('simulate', () => ({action: 'Не помогло'})), tip: 'Заявка возвращается инженеру (BR-21)'}, 'Клиент: не помогло'))) : null;
+
   // --- правая колонка
   const [state, stateText] = slaState(t);
   const span = Math.max(1, t.deadline - t.registered);
@@ -446,11 +480,12 @@ async function engineerTicket(id, box, quiet) {
     row('Автор', t.author_name, null),
     row('Зарегистрирована', fmt(t.registered), null)));
   const kb = article ? section('База знаний · ' + article.id, 'Утверждённая статья по категории заявки. Из неё ИИ берёт диагностический вопрос.', h('p', {}, article.text)) : null;
+  const clientEvent = e => /^(Ответ клиента|Оценка клиента|Возобновление)/.test(e.event);
   const actorClass = a => a === 'harness' || a === 'ассистент' ? 'ai' : a === 'портал' || a === 'контроль SLA' ? 'system' : 'engineer';
-  const actorLabel = {ai: 'ИИ', system: 'система', engineer: 'человек'};
+  const actorLabel = {ai: 'ИИ', system: 'система', engineer: 'инженер', client: 'клиент'};
   const log = h('details', {class: 'card log-card'},
     h('summary', {tip: 'Неизменяемая история: регистрация, вызовы инструментов ИИ, решения и ответы с автором'}, h('b', {}, 'Журнал заявки '), h('span', {class: 'pill'}, t.log.length)),
-    h('ul', {class: 'log'}, t.log.map(e => { const c = actorClass(e.actor); return h('li', {class: 'log-' + c},
+    h('ul', {class: 'log'}, t.log.map(e => { const c = clientEvent(e) ? 'client' : actorClass(e.actor); return h('li', {class: 'log-' + c},
       h('div', {class: 'row'}, h('span', {class: 'who-tag ' + c}, actorLabel[c]), h('b', {}, e.event)),
       h('small', {}, new Date(e.at).toLocaleString('ru-RU', {timeZone: tz()}) + ' · ' + e.actor), e.detail ? h('div', {class: 'detail'}, e.detail) : null); })));
 
@@ -463,14 +498,15 @@ async function engineerTicket(id, box, quiet) {
         h('div', {class: 'zone'}, h('span', {class: 'zone-num'}, '1'), h('h2', {class: 'zone-title'}, 'Обращение клиента')),
         clientMessage(t), thread(t.messages, true),
         aiPanel ? h('div', {class: 'zone'}, h('span', {class: 'zone-num ai'}, '2'), h('h2', {class: 'zone-title'}, 'Предложения ИИ')) : null, aiPanel,
-        composer ? h('div', {class: 'zone'}, h('span', {class: 'zone-num'}, aiPanel ? '3' : '2'), h('h2', {class: 'zone-title'}, t.answered ? 'Ваш ответ клиенту' : 'Ваш первый ответ клиенту')) : null, composer),
+        composer ? h('div', {class: 'zone'}, h('span', {class: 'zone-num'}, aiPanel ? '3' : '2'), h('h2', {class: 'zone-title'}, t.answered ? 'Ваш ответ клиенту' : 'Ваш первый ответ клиенту')) : null, composer, demo),
       h('div', {class: 'stack'}, slaCard, params, kb, log)));
 }
 
 // ---------------------------------------------------------------- отчёты
 async function reportsView() {
   const today = new Date().toLocaleDateString('sv-SE', {timeZone: tz()});
-  const from = h('input', {type: 'date', value: today.slice(0, 8) + '01', 'aria-label': 'С'});
+  const monthAgo = new Date(Date.now() - 30 * 86400000).toLocaleDateString('sv-SE', {timeZone: tz()});
+  const from = h('input', {type: 'date', value: monthAgo, 'aria-label': 'С'});
   const to = h('input', {type: 'date', value: today, 'aria-label': 'По'});
   const out = h('div', {class: 'stack'});
   $('view').replaceChildren(
@@ -520,22 +556,28 @@ const KIND_TIP = {
   'Смена статуса': 'BR-12: смена статуса — сообщение в канал Slack.',
   'Предупреждение SLA': 'BR-11: за час до срока первого ответа — письмо всем инженерам (ASM-10).',
   'Нарушение SLA': 'BR-10: срок первого ответа истёк — письмо всем инженерам и руководителю.',
+  'Заявка зарегистрирована': 'Письмо клиенту: номер заявки и срок первого ответа.',
+  'Ответ инженера': 'Письмо клиенту: инженер ответил в заявке, ответ виден в портале.',
+  'Заявка закрыта': 'Письмо клиенту: заявка закрыта без ответа клиента (BR-19), её можно возобновить 2 недели.',
 };
+const FOR_CLIENT = ['Заявка зарегистрирована', 'Ответ инженера', 'Заявка закрыта'];
 
 async function notificationsView() {
   const chan = h('select', {'aria-label': 'Канал'}, [['', 'Все каналы'], ['email', 'Почта'], ['slack', 'Slack']].map(([v, l]) => h('option', {value: v}, l)));
+  const who = h('select', {'aria-label': 'Кому'}, [['', 'Все адресаты'], ['staff', 'Сотрудникам поддержки'], ['client', 'Клиентам']].map(([v, l]) => h('option', {value: v}, l)));
   const list = h('div', {class: 'card'});
   $('view').replaceChildren(
-    pageHead('Журнал уведомлений', 'Письма и сообщения Slack, которые система отправила бы по правилам кейса. В учебном сервисе они не уходят наружу.', chan),
+    pageHead('Журнал уведомлений', 'Письма и сообщения Slack, которые система отправила по правилам кейса: инженерам и руководителю — о заявках и сроках, клиентам — о регистрации, ответе и закрытии. В учебном сервисе они не уходят наружу.', h('div', {class: 'row'}, chan, who)),
     list);
   const load = async () => {
-    const rows = await api('/api/notifications' + (chan.value ? '?channel=' + chan.value : ''));
-    list.replaceChildren(...(rows.length ? rows.map(n => h('div', {class: 'note'},
+    const all = await api('/api/notifications' + (chan.value ? '?channel=' + chan.value : ''));
+    const rows = all.filter(n => !who.value || (who.value === 'client') === FOR_CLIENT.includes(n.kind));
+    list.replaceChildren(...(rows.length ? rows.map(n => h('div', {class: 'note' + (FOR_CLIENT.includes(n.kind) ? ' to-client' : '')},
       h('span', {class: 'chan ' + n.channel, tip: n.channel === 'email' ? 'Корпоративная почта: отдельное письмо с деталями' : 'Канал #support в корпоративном Slack'}, n.channel === 'email' ? 'Письмо' : 'Slack'),
       h('div', {}, h('div', {class: 'row spread'}, h('b', {tip: KIND_TIP[n.kind] || ''}, n.kind + ' · ', h('a', {href: '#/queue/' + n.ticket}, n.ticket)), h('small', {}, fmt(n.at))),
-        h('small', {}, 'Кому: ' + n.recipients), h('p', {}, n.text)))) : [h('p', {class: 'blank'}, 'Уведомлений пока нет. Они появятся, когда клиент создаст заявку или подойдёт срок.')]));
+        h('small', {}, (FOR_CLIENT.includes(n.kind) ? 'Клиенту: ' : 'Кому: ') + n.recipients), h('p', {}, n.text)))) : [h('p', {class: 'blank'}, 'Уведомлений пока нет. Они появятся, когда клиент создаст заявку или подойдёт срок.')]));
   };
-  chan.addEventListener('change', load);
+  chan.addEventListener('change', load); who.addEventListener('change', load);
   await load();
   timer = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 20000);
 }
