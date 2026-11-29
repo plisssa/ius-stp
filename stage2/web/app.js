@@ -402,14 +402,15 @@ async function engineerTicket(id, box, quiet) {
       differs ? h('p', {class: 'flag'}, rank(a2.draft) > rank(t.priority) ? 'Описание похоже на менее срочное обращение. Можно запросить у клиента обоснование приоритета.' : 'Описание похоже на более срочное обращение. Проверьте, не занижен ли приоритет.') : null,
       meter(a2.confidence)));
   }
-  if (t.status !== 'Closed' && !t.answered) {
+  if (t.status === 'Waiting for support') {
+    const next = !!t.answered;
     ai.push(h('div', {class: 'proposal'},
-      h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А4 — черновик первого ответа (ИИ-04)'}, 'А4'), h('b', {}, 'Черновик первого ответа'), a4 ? waiting() : null),
+      h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А4 — черновик ответа инженера (ИИ-04)'}, 'А4'), h('b', {}, next ? 'Черновик следующего ответа' : 'Черновик первого ответа'), a4 ? waiting() : null),
       a4 ? h('div', {class: 'stack-s'},
-        h('p', {}, 'Черновик вставлен в поле «Ваш ответ клиенту» ниже. Проверьте, подходит ли вопрос к проблеме клиента.'),
+        h('p', {}, next ? 'Черновик вставлен в поле ответа ниже. Проверьте, подходит ли решение к тому, что написал клиент.' : 'Черновик вставлен в поле «Ваш ответ клиенту» ниже. Проверьте, подходит ли вопрос к проблеме клиента.'),
         h('div', {class: 'row spread'}, meter(a4.confidence), h('small', {tip: article ? article.text : ''}, 'источник: ' + a4.source)))
         : h('div', {class: 'stack-s'},
-          h('p', {}, 'Языковая модель выберет диагностический вопрос из статьи базы знаний или предложит ручную диагностику.'),
+          h('p', {}, next ? 'Клиент ответил. Языковая модель предложит типовое решение из статьи базы знаний или ручную диагностику.' : 'Языковая модель выберет диагностический вопрос из статьи базы знаний или предложит ручную диагностику.'),
           h('button', {class: 'ai-btn', onclick: run('suggest', () => ({}), ''), tip: 'Контроллер прочитает заявку и статью через MCP-инструменты, вызовет модель и проверит ответ. Ничего не отправляется клиенту.'}, 'Подготовить черновик'))));
   } else if (a4done) {
     ai.push(h('div', {class: 'proposal'}, h('div', {class: 'prop-head'}, h('span', {class: 'code'}, 'А4'), h('b', {}, 'Черновик первого ответа'), decided(a4done))));
@@ -430,17 +431,18 @@ async function engineerTicket(id, box, quiet) {
       const v = text.value.trim();
       text.classList.toggle('from-ai', !!a4 && v === a4.draft.trim());
       origin.replaceChildren(...(a4 ? [h('span', {class: 'ai-chip'}, v === a4.draft ? 'текст ИИ без правок' : 'текст ИИ с вашими правками'), ' Отправляя, вы принимаете решение по черновику.'] : []));
-      if (!t.answered) {
+      if (a4 || !t.answered) {
         actions.replaceChildren(...(a4 ? [
           h('button', {class: 'primary', disabled: !v, onclick: run('decision', () => ({action: v === a4.draft ? 'Принять' : 'Изменить', proposal: a4.id, text: text.value})),
             tip: v === a4.draft ? 'Отправить черновик ИИ без изменений (решение «Принять»)' : 'Отправить ваш исправленный текст (решение «Изменить»)'}, v === a4.draft ? 'Принять черновик и отправить' : 'Отправить с правками'),
           h('button', {class: 'danger', onclick: run('decision', () => ({action: 'Отклонить', proposal: a4.id})), tip: 'Черновик не подходит. Заявка останется открытой, ответьте вручную.'}, 'Отклонить черновик')]
           : [h('button', {class: 'primary', disabled: !v, onclick: run('decision', () => ({action: 'Вручную', text: text.value})), tip: 'Первый ответ остановит отсчёт SLA, вы станете исполнителем, статус — «Waiting for customer»'}, 'Отправить первый ответ')]));
+        if (a4 && t.answered) actions.append(h('button', {onclick: run('reply', () => ({text: text.value})), disabled: !v, tip: 'Отправить ваш текст без решения по черновику — черновик будет отмечен как устаревший'}, 'Отправить без черновика'));
       } else {
-        actions.replaceChildren(
+        actions.replaceChildren(...[
           h('button', {class: 'primary', disabled: !v, onclick: run('reply', () => ({text: text.value})), tip: 'Статус станет «Waiting for customer»'}, 'Отправить'),
           t.status === 'Waiting for customer' ? h('button', {disabled: !t.can_close, onclick: run('close', () => ({})),
-            tip: t.can_close ? 'Закрыть: клиент не отвечает 3 рабочих дня (BR-19)' : 'Станет доступно через 3 рабочих дня без ответа клиента (BR-19)'}, 'Закрыть: нет ответа клиента') : null);
+            tip: t.can_close ? 'Закрыть: клиент не отвечает 3 рабочих дня (BR-19)' : 'Станет доступно через 3 рабочих дня без ответа клиента (BR-19)'}, 'Закрыть: нет ответа клиента') : null].filter(Boolean));
       }
     };
     text.addEventListener('input', () => { drafts[id] = text.value; refresh(); });
