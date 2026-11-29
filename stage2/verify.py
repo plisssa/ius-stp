@@ -91,7 +91,24 @@ with tempfile.TemporaryDirectory() as directory:
     user = {"name": "Клиент Один", "org": "ORG-A"}
     app.client_action(db, "ES-9101", {"action": "Не помогло", "text": "Ошибка осталась"}, user)
     assert app.ticket_row(db, "ES-9101")["status"] == app.WAIT_SUPPORT
-    app.reply(db, "ES-9101", "Попробуйте очистить кеш браузера.", "Инженер Демо")
+    solution = next(a["solution"] for a in app.DATA["articles"] if a["topic"] == "Вход")
+    result = app.suggest(db, "ES-9101")
+    row = db.execute("SELECT id,draft FROM proposals WHERE kind='A4' AND decision IS NULL AND ticket='ES-9101'").fetchone()
+    if row:
+        assert "следующего" in result and row["draft"] == solution, (result, row["draft"])
+        app.decide(db, "ES-9101", {"action": "Изменить", "proposal": row["id"], "text": "Попробуйте очистить кеш браузера."})
+    else:
+        assert "ручная диагностика" in result, result
+        app.reply(db, "ES-9101", "Попробуйте очистить кеш браузера.", "Инженер Демо")
+    print("Черновик следующего ответа:", "решение из статьи" if row else "модель рекомендовала ручную диагностику")
+    assert app.ticket_row(db, "ES-9101")["status"] == app.WAIT_CUSTOMER
+    try:
+        app.suggest(db, "ES-9101")
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Черновик, когда заявка ждёт клиента")
+    print("Черновик не готовится, пока заявка ждёт клиента")
     app.client_action(db, "ES-9101", {"action": "Помогло"}, user)
     t = app.ticket_row(db, "ES-9101")
     assert t["status"] == app.CLOSED and t["close_reason"] == "решено" and t["satisfied"] == 1

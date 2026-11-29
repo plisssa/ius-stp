@@ -1,6 +1,6 @@
 """Учебный MCP-сервер чтения. Одна строка JSON-RPC на запрос и ответ.
 
-tickets.get читает заявку из базы только на чтение и не отдаёт данные автора (ИИ-06);
+tickets.get читает заявку и последнее сообщение клиента из базы только на чтение, без данных автора (ИИ-06);
 kb.search возвращает утверждённую статью базы знаний по теме.
 """
 import json
@@ -22,11 +22,12 @@ def ticket(tid):
     db = sqlite3.connect(f"file:{os.environ['STP_DB']}?mode=ro", uri=True, timeout=5)
     try:
         row = db.execute(f"SELECT {','.join(FIELDS)} FROM tickets WHERE id=?", (tid,)).fetchone()
+        last = db.execute("SELECT text FROM messages WHERE ticket=? AND role='client' ORDER BY id DESC LIMIT 1", (tid,)).fetchone()
     finally:
         db.close()
     if row is None or (SCOPE and row[1] not in SCOPE):
         return None
-    return dict(zip(FIELDS, row))
+    return {**dict(zip(FIELDS, row)), "last_client_message": last[0] if last else None}
 
 
 def handle(request):
