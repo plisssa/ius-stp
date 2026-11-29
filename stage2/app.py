@@ -8,6 +8,7 @@ import hmac
 import json
 import math
 import os
+import random
 import secrets
 import socket
 import sqlite3
@@ -46,7 +47,7 @@ LOCAL = build_opener(ProxyHandler({}))
 MANIFEST = json.loads((ROOT / "tools.json").read_text())
 ALLOWED = {name for server in MANIFEST["servers"].values() for name in server if name != "transport"}
 ALLOWED.update(MANIFEST["localAdapters"])
-SCHEMA_VERSION = 2
+SCHEMA_VERSION = 3  # 3 — демо-история заявок при первом запуске
 
 TYPES = ["Вопрос по функционалу", "Вопрос по конфигурации", "Ошибка", "Вопрос о версиях"]  # ASM-11
 TOPICS = [a["topic"] for a in DATA["articles"]]
@@ -55,6 +56,40 @@ WAIT_SUPPORT, WAIT_CUSTOMER, CLOSED = "Waiting for support", "Waiting for custom
 ROLES = ("client", "engineer", "head")
 HEAD = "Руководитель поддержки"
 DEMO = {"login": "demo", "name": "Инженер Демо", "roles": list(ROLES), "org": "ORG-A"}
+DEMO_HISTORY = os.getenv("STP_DEMO_HISTORY", "1") != "0"  # история заявок за последние две недели для показа
+CLIENTS = ["И. Петров", "А. Соколова", "М. Лебедев", "О. Кузнецова", "Д. Морозов", "Е. Волкова", "С. Новиков", "Н. Фёдорова"]
+# Ответ клиента на диагностический вопрос статьи и решение инженера — для демо-истории и имитации ответа клиента.
+CLIENT_DETAILS = {
+    "Вход": ["Ошибка была сегодня в 10:15 МСК, на экране: «Неверный логин или пароль», хотя пароль верный.",
+             "Вход не проходит с 9:40 МСК, сообщение «Учётная запись временно недоступна».",
+             "Ошибка с утра, около 8:50 МСК, текст: «Сессия истекла, войдите снова», повторный вход не помогает."],
+    "Экспорт": ["Период — октябрь 2026, фильтры: подразделение «Продажи» и статус «Закрыт».",
+                "Выгружаем за 1–15 ноября, фильтр только по менеджеру «Иванова».",
+                "Период — III квартал, фильтров нет, формат XLSX."],
+    "Синхронизация": ["Интеграция с 1С:Бухгалтерией, последняя успешная синхронизация была вчера в 18:40.",
+                      "Синхронизируем с CRM Битрикс24, последний успешный обмен — сегодня в 7:05.",
+                      "Связка с почтовым сервером Exchange, последняя успешная синхронизация — 26.11 в 16:20."],
+    "Производительность": ["Версия 5.2.1, тормозит открытие годового отчёта, началось сегодня около 11:00.",
+                           "Версия 5.1.8, замедление при сохранении карточки клиента, с 14:30 МСК.",
+                           "Версия 5.2.0, медленно грузится список заявок после входа, примерно с 10:00."],
+    "Обновление": ["Установлена 5.1.4, ставим 5.2.0, установщик пишет «Ошибка 1603».",
+                   "Сейчас 5.0.9, обновляем до 5.1.4, сообщение «Недостаточно места на диске».",
+                   "Версия 5.1.2, ставим 5.2.0, установщик останавливается на 80 % без сообщения."],
+    "Подключение": ["Не подключается к серверу лицензий, сообщение «Превышено время ожидания соединения».",
+                    "Не подключаемся к API отчётов, ошибка «SSL: сертификат недействителен».",
+                    "Не открывается веб-кабинет, браузер пишет «Сервер не найден»."],
+}
+SOLUTIONS = {
+    "Вход": "Учётная запись была заблокирована после неудачных попыток входа. Разблокировали — попробуйте войти снова.",
+    "Экспорт": "Фильтр по статусу отсекал все строки периода. Сбросьте этот фильтр и повторите выгрузку.",
+    "Синхронизация": "Истёк токен интеграции. Обновили его на нашей стороне — запустите синхронизацию вручную.",
+    "Производительность": "В 5.2.1 годовой отчёт строится без индекса. Установите исправление 5.2.2 из личного кабинета.",
+    "Обновление": "Ошибка 1603 возникает без прав администратора. Запустите установщик от имени администратора.",
+    "Подключение": "Порт 7443 закрыт на межсетевом экране. Откройте его для сервера лицензий и проверьте подключение.",
+}
+CLIENT_VERDICT = {"Помогло": "Спасибо, всё работает.", "Не помогло": "Не помогло, ошибка повторяется."}
+CLIENT_KINDS = ("Заявка зарегистрирована", "Ответ инженера", "Заявка закрыта")  # письма клиенту
+ANSWER_DETAIL = {"Принять": "черновик ИИ без правок", "Изменить": "черновик ИИ с правками", "Вручную": "ручной ответ"}
 
 SCHEMA = """
 CREATE TABLE tickets(id TEXT PRIMARY KEY, org TEXT, author TEXT, author_name TEXT, title TEXT, body TEXT,
@@ -197,6 +232,7 @@ def register(db, org, author, author_name, title, body, topic, type_, priority, 
     if not quiet:
         notify_engineers_email(db, tid, "Новая заявка", f"{tid} · {priority} · {org} · {title}\n{body[:300]}")
         notify(db, tid, "slack", "#support", "Новая заявка", f"Новая заявка {tid} ({priority}, {org}): {title}")
+        notify(db, tid, "email", author_name, "Заявка зарегистрирована", f"{tid} · {title}\nСтатус Waiting for support, первый ответ до {shown}.")
     return tid
 
 
@@ -205,7 +241,7 @@ def seed(db):
         tid = t["id"]
         registered = now()
         due = deadline(t["org"], t["priority"], registered)
-        author_name = "Клиент " + t["org"]
+        author_name = CLIENTS[int(tid[3:]) % len(CLIENTS)] if tid.startswith("ES-6") else "Клиент " + t["org"]
         db.execute("INSERT INTO tickets(id,org,author,author_name,title,body,topic,type,priority,registered,deadline,status,assignee,source)"
                    " VALUES(?,?,NULL,?,?,?,?,?,?,?,?,?,NULL,?)",
                    (tid, t["org"], author_name, t["title"], t["body"], t["topic"], t.get("type"), t["priority"], registered, due, WAIT_SUPPORT, "набор данных"))
@@ -213,6 +249,155 @@ def seed(db):
         shown = datetime.fromtimestamp(due, zone(t["org"])).strftime("%d.%m %H:%M")
         audit(db, tid, "портал", "Регистрация", f"{WAIT_SUPPORT} · Unassigned · срок {shown}")
         classify(db, tid, t["title"], t["body"], t["priority"])
+    if DEMO_HISTORY:
+        seed_history(db)
+
+
+# ---------------------------------------------------------------- демо-история заявок
+def ago(org, days, hour, minute):
+    """Момент в рабочий день не позже, чем days календарных дней назад."""
+    tz = zone(org)
+    day = datetime.now(tz).date() - timedelta(days=days)
+    while not working_day(day, SLA[org]):
+        day -= timedelta(days=1)
+    return datetime.combine(day, clock(hour, minute), tz).timestamp()
+
+
+def seed_history(db):
+    """Заявки за последние две недели в разных состояниях, чтобы очередь, портал, уведомления и отчёты были не пустыми.
+    Контрольные заявки ES-91xx, ES-92xx и ES-6001 не затрагиваются."""
+    rnd = random.Random(26)
+    staff = list(engineers())
+    pool = [t for t in DATA["tickets"] if t["id"].startswith("ES-6") and t["id"] != "ES-6001" and t["org"] == "ORG-A"]
+    rnd.shuffle(pool)
+    plan = [("решена", 12), ("нет ответа", 4), ("ждёт давно", 5), ("ждёт", 6), ("клиент ответил", 5),
+            ("не помогло", 3), ("возобновлена", 2), ("просрочена", 4), ("ответ с опозданием", 4)]
+    articles = {a["topic"]: a for a in DATA["articles"]}
+    n = 0
+    for kind, count in plan:
+        for _ in range(count):
+            t = pool[n]
+            n += 1
+            history(db, rnd, kind, dict(ticket_row(db, t["id"])), staff[n % len(staff)], articles[t["topic"]])
+    db.commit()
+
+
+def history(db, rnd, kind, t, eng, article):
+    tid, org = t["id"], t["org"]
+    days = {"решена": (6, 13), "нет ответа": (10, 13), "ждёт давно": (7, 11), "ждёт": (1, 2), "клиент ответил": (2, 5),
+            "не помогло": (3, 6), "возобновлена": (8, 12), "просрочена": (3, 5), "ответ с опозданием": (2, 6)}[kind]
+    client, limit = t["author_name"], now() - 600
+    late = kind in ("просрочена", "ответ с опозданием")
+    back, hour, minute = rnd.randint(*days), rnd.randint(9, 16), rnd.choice((5, 20, 35, 50))
+    while True:  # у просроченных заявок срок и ответ с опозданием должны быть в прошлом
+        reg = ago(org, back, hour, minute)
+        due = deadline(org, t["priority"], reg)
+        if not late or due + 4 * 3600 < limit:
+            break
+        back += 1
+    put_audit = lambda at, actor, event, detail="": db.execute("INSERT INTO audit VALUES(?,?,?,?,?)", (tid, iso(at), actor, event, detail))
+    put_note = lambda at, channel, to, what, text: db.execute(
+        "INSERT INTO notifications(at,ticket,channel,recipients,kind,text) VALUES(?,?,?,?,?,?)", (at, tid, channel, to, what, text))
+    put_msg = lambda at, author, role, text: db.execute("INSERT INTO messages(ticket,at,author,role,text) VALUES(?,?,?,?,?)", (tid, at, author, role, text))
+    staff_mail = lambda at, what, text, extra=(): [put_note(at, "email", name, what, text) for name in list(engineers()) + list(extra)]
+    status = lambda at, old, new, why: put_note(at, "slack", "#support", "Смена статуса", f"{tid}: {old} → {new} ({why})")
+    shown = datetime.fromtimestamp(due, zone(org)).strftime("%d.%m %H:%M")
+
+    def daytime(ts):
+        """Ответы клиентов и инженеров — в рабочее время, не позже текущего момента."""
+        tz = zone(org)
+        m = datetime.fromtimestamp(ts, tz)
+        if m.hour >= 19:
+            m = datetime.combine(m.date() + timedelta(days=1), clock(9, m.minute), tz)
+        elif m.hour < 9:
+            m = m.replace(hour=9)
+        while not working_day(m.date(), SLA[org]):
+            m = datetime.combine(m.date() + timedelta(days=1), clock(m.hour, m.minute), tz)
+        return min(limit, m.timestamp())
+
+    db.execute("UPDATE tickets SET registered=?, deadline=? WHERE id=?", (reg, due, tid))
+    db.execute("UPDATE messages SET at=? WHERE ticket=?", (reg, tid))
+    db.execute("UPDATE audit SET at=? WHERE ticket=?", (iso(reg), tid))
+    db.execute("UPDATE proposals SET created=? WHERE ticket=?", (reg, tid))
+    staff_mail(reg, "Новая заявка", f"{tid} · {t['priority']} · {org} · {t['title']}\n{t['body'][:300]}")
+    put_note(reg, "slack", "#support", "Новая заявка", f"Новая заявка {tid} ({t['priority']}, {org}): {t['title']}")
+    put_note(reg, "email", client, "Заявка зарегистрирована", f"{tid} · {t['title']}\nСтатус Waiting for support, первый ответ до {shown}.")
+    if late:
+        put_audit(due - 3600, "контроль SLA", "Предупреждение", f"срок {shown}")
+        staff_mail(due - 3600, "Предупреждение SLA", f"{tid} ({t['priority']}): до срока первого ответа меньше часа, срок {shown}")
+        put_audit(due, "контроль SLA", "Нарушение SLA", f"срок {shown}")
+        staff_mail(due, "Нарушение SLA", f"{tid} ({t['priority']}): срок первого ответа {shown} истёк", extra=[HEAD])
+        db.execute("UPDATE tickets SET warned=1, breached=1 WHERE id=?", (tid,))
+    if kind == "просрочена":
+        return
+
+    answered = daytime(due + rnd.randint(1, 6) * 1800 if late else reg + (due - reg) * rnd.uniform(0.15, 0.7))
+    if not late and answered > due:
+        answered = min(limit, due - 900)
+    a1 = db.execute("SELECT id, draft FROM proposals WHERE ticket=? AND kind='A1'", (tid,)).fetchone()
+    if a1:
+        keep = a1["draft"] == t["type"] or rnd.random() < 0.5
+        decision, value = ("Принять", a1["draft"]) if keep else ("Изменить", t["type"])
+        db.execute("UPDATE proposals SET decision=?, decided_by=?, decided_at=? WHERE id=?", (decision, eng, answered - 240, a1["id"]))
+        db.execute("UPDATE tickets SET type=? WHERE id=?", (value, tid))
+        put_audit(answered - 240, eng, "Тип обращения: " + decision, value)
+    mode = rnd.choices(["Принять", "Изменить", "Вручную"], [6, 3, 1])[0]
+    question = article["question"]
+    text = {"Принять": question, "Изменить": "Здравствуйте! " + question,
+            "Вручную": "Здравствуйте! Пришлите, пожалуйста, снимок экрана с ошибкой и время её появления."}[mode]
+    if mode != "Вручную":
+        digest = hashlib.sha256(tid.encode()).hexdigest()
+        put_audit(answered - 180, "harness", "tickets.get", json.dumps({"id": tid}) + " → " + digest[:12])
+        put_audit(answered - 178, "harness", "kb.search", json.dumps({"topic": t["topic"]}, ensure_ascii=False) + " → " + digest[12:24])
+        pid = uuid.uuid4().hex
+        db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,?,?,?,?)", (pid, tid, "A4", question, article["id"], round(rnd.uniform(0.82, 0.95), 2),
+                                                                           mode, eng, answered, answered - 175))
+        put_audit(answered - 175, "harness", "proposal.save", json.dumps({"source": article["id"]}) + " → " + digest[24:36])
+    put_msg(answered, eng, "engineer", text)
+    outcome = "SLA соблюдён" if answered <= due else f"SLA нарушен на {math.ceil((answered - due) / 60)} мин"
+    db.execute("UPDATE tickets SET answer=?, answered=?, assignee=?, status=? WHERE id=?", (text, answered, eng, WAIT_CUSTOMER, tid))
+    put_audit(answered, eng, mode, ANSWER_DETAIL[mode] + " · " + outcome)
+    status(answered, WAIT_SUPPORT, WAIT_CUSTOMER, eng)
+    put_note(answered, "email", client, "Ответ инженера", f"{tid} · {t['title']}\n{eng}: {text[:300]}")
+    if kind in ("ждёт", "ждёт давно", "ответ с опозданием"):
+        return
+    if kind == "нет ответа":
+        at = daytime(answered + 6 * 86400)
+        db.execute("UPDATE tickets SET status=?, closed=?, close_reason=? WHERE id=?", (CLOSED, at, "нет ответа клиента", tid))
+        put_audit(at, eng, "Закрытие", "нет ответа клиента")
+        status(at, WAIT_CUSTOMER, CLOSED, "нет ответа клиента")
+        put_note(at, "email", client, "Заявка закрыта", f"{tid} · {t['title']}\nЗакрыта: нет ответа клиента 3 рабочих дня. Возобновить можно в течение двух недель.")
+        return
+
+    def client_says(at, event, text, new, old):
+        if text:
+            put_msg(at, client, "client", text)
+        put_audit(at, client, event, text[:120])
+        put_note(at, "email", eng, "Обновление заявки", f"{tid} · {event}\n{text[:300]}")
+        if new != old:
+            status(at, old, new, event)
+
+    at = daytime(answered + rnd.randint(1, 20) * 3600)
+    client_says(at, "Ответ клиента", rnd.choice(CLIENT_DETAILS[t["topic"]]), WAIT_SUPPORT, WAIT_CUSTOMER)
+    db.execute("UPDATE tickets SET status=? WHERE id=?", (WAIT_SUPPORT, tid))
+    if kind == "клиент ответил":
+        return
+    at = daytime(at + rnd.randint(1, 6) * 3600)
+    put_msg(at, eng, "engineer", SOLUTIONS[t["topic"]])
+    put_audit(at, eng, "Ответ", "сообщение клиенту")
+    status(at, WAIT_SUPPORT, WAIT_CUSTOMER, eng)
+    put_note(at, "email", client, "Ответ инженера", f"{tid} · {t['title']}\n{eng}: {SOLUTIONS[t['topic']][:300]}")
+    at = daytime(at + rnd.randint(2, 20) * 3600)
+    if kind == "не помогло":
+        client_says(at, "Оценка клиента: не помогло", CLIENT_VERDICT["Не помогло"], WAIT_SUPPORT, WAIT_CUSTOMER)
+        db.execute("UPDATE tickets SET status=?, satisfied=0 WHERE id=?", (WAIT_SUPPORT, tid))
+        return
+    client_says(at, "Оценка клиента: помогло", CLIENT_VERDICT["Помогло"], CLOSED, WAIT_CUSTOMER)
+    db.execute("UPDATE tickets SET status=?, closed=?, close_reason=?, satisfied=1 WHERE id=?", (CLOSED, at, "решено", tid))
+    if kind == "возобновлена":
+        at = daytime(at + 2 * 86400)
+        client_says(at, "Возобновление", "Проблема снова появилась.", WAIT_SUPPORT, CLOSED)
+        db.execute("UPDATE tickets SET status=?, closed=NULL, close_reason=NULL WHERE id=?", (WAIT_SUPPORT, tid))
 
 
 def init():
@@ -348,6 +533,7 @@ def engineer_answer(db, tid, text, actor, event, detail):
         detail = detail + " · " + outcome
     db.execute("UPDATE tickets SET status=? WHERE id=?", (WAIT_CUSTOMER, tid))
     audit(db, tid, actor, event, detail)
+    notify(db, tid, "email", t["author_name"], "Ответ инженера", f"{tid} · {t['title']}\n{actor}: {text.strip()[:300]}")
     if t["status"] != WAIT_CUSTOMER:
         notify(db, tid, "slack", "#support", "Смена статуса", f"{tid}: {t['status']} → {WAIT_CUSTOMER} ({actor})")
 
@@ -374,9 +560,9 @@ def _decide(db, tid, body, actor, action):
             answer = row[0]
         db.execute("UPDATE proposals SET decision=?,decided_by=?,decided_at=? WHERE id=?", (action, actor, now(), body["proposal"]))
     if action == "Отклонить":
-        audit(db, tid, actor, action, body.get("proposal"))
+        audit(db, tid, actor, action, "черновик ИИ отклонён, заявка ждёт ответа")
     else:
-        engineer_answer(db, tid, answer, actor, action, body.get("proposal", "ручной ответ"))
+        engineer_answer(db, tid, answer, actor, action, ANSWER_DETAIL[action])
 
 
 def reply(db, tid, text, actor):
@@ -426,6 +612,7 @@ def _close(db, tid, actor):
     db.execute("UPDATE tickets SET status=?,closed=?,close_reason=? WHERE id=?", (CLOSED, now(), "нет ответа клиента", tid))
     audit(db, tid, actor, "Закрытие", "нет ответа клиента")
     notify(db, tid, "slack", "#support", "Смена статуса", f"{tid}: {WAIT_CUSTOMER} → {CLOSED} (нет ответа клиента)")
+    notify(db, tid, "email", t["author_name"], "Заявка закрыта", f"{tid} · {t['title']}\nЗакрыта: нет ответа клиента 3 рабочих дня. Возобновить можно в течение двух недель.")
 
 
 def client_action(db, tid, body, user):
@@ -440,7 +627,9 @@ def _client_action(db, tid, body, user):
         raise ValueError("Заявка не найдена")
     at, old = now(), t["status"]
     if action == "Ответ":
-        if t["status"] == CLOSED or not 1 <= len(text) <= 2000:
+        if t["status"] == CLOSED:
+            raise ValueError("Заявка закрыта — её можно возобновить")
+        if not 1 <= len(text) <= 2000:
             raise ValueError("Введите сообщение до 2000 знаков")
         db.execute("INSERT INTO messages(ticket,at,author,role,text) VALUES(?,?,?,?,?)", (tid, at, user["name"], "client", text))
         new = WAIT_SUPPORT  # ASM-03
@@ -476,6 +665,32 @@ def _client_action(db, tid, body, user):
         notify(db, tid, "slack", "#support", "Смена статуса", f"{tid}: {old} → {new} ({event})")
 
 
+# ---------------------------------------------------------------- имитация клиента для показа
+def client_text(t, replies):
+    """Ответ клиента на вопрос инженера по шаблону категории. Языковая модель 0,5B эту роль не держит:
+    путает клиента и инженера, повторяет вопрос, — поэтому имитация не использует ИИ."""
+    variants = CLIENT_DETAILS.get(t["topic"]) or ["Ошибка появилась сегодня утром, на экране сообщение «Ошибка сервера»."]
+    return variants[replies % len(variants)], "шаблон"
+
+
+def simulate(db, tid, action, actor):
+    """Ответ клиента от его имени — для показа сервиса без второго участника. Отмечается в журнале."""
+    t = ticket_row(db, tid)
+    if t["status"] != WAIT_CUSTOMER:
+        raise ValueError("Имитировать клиента можно, когда заявка ждёт ответа клиента")
+    if action == "Ответ":
+        replies = db.execute("SELECT count(*) FROM messages WHERE ticket=? AND role='client'", (tid,)).fetchone()[0]
+        text, source = client_text(t, replies - 1)
+    elif action in CLIENT_VERDICT:
+        text, source = CLIENT_VERDICT[action], "шаблон"
+    else:
+        raise ValueError("Неизвестное действие")
+    with tx(db):
+        _client_action(db, tid, {"action": action, "text": text}, {"name": t["author_name"], "org": t["org"]})
+        audit(db, tid, actor, "Имитация клиента", f"{action} · текст: {source}")
+    return text, source
+
+
 # ---------------------------------------------------------------- контроль SLA (C-SLA)
 def sla_tick(db, moment=None):
     """Предупреждение за час (BR-11, ASM-10) и нарушение срока (BR-10) для заявок без первого ответа."""
@@ -484,7 +699,8 @@ def sla_tick(db, moment=None):
     rows = db.execute("SELECT id,org,priority,title,deadline,warned,breached FROM tickets WHERE answered IS NULL AND status!=?", (CLOSED,)).fetchall()
     for t in rows:
         shown = datetime.fromtimestamp(t["deadline"], zone(t["org"])).strftime("%d.%m %H:%M")
-        if not t["warned"] and moment >= t["deadline"] - 3600:
+        short = SLA[t["org"]]["norms"][t["priority"]] <= 1  # ASM-02: при нормативе ≤ 1 ч — сразу при регистрации
+        if not t["warned"] and (short or moment >= t["deadline"] - 3600):
             db.execute("UPDATE tickets SET warned=1 WHERE id=?", (t["id"],))
             notify_engineers_email(db, t["id"], "Предупреждение SLA", f"{t['id']} ({t['priority']}): до срока первого ответа меньше часа, срок {shown}")
             audit(db, t["id"], "контроль SLA", "Предупреждение", f"срок {shown}")
@@ -694,10 +910,11 @@ class Handler(BaseHTTPRequestHandler):
         try:
             with closing(connect()) as db:
                 if url.path == "/api/tickets":
+                    last = "(SELECT role FROM messages m WHERE m.ticket=t.id ORDER BY m.id DESC LIMIT 1) AS last_role"
                     if query.get("view") == "client":
-                        rows = db.execute("SELECT * FROM tickets WHERE org=? AND source='портал' ORDER BY registered DESC", (user["org"],))
+                        rows = db.execute(f"SELECT t.*, {last} FROM tickets t WHERE org=? ORDER BY (author=?) DESC, registered DESC", (user["org"], user["login"]))
                     elif engineer:
-                        rows = db.execute("SELECT * FROM tickets ORDER BY CASE status WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END, deadline", (WAIT_SUPPORT, WAIT_CUSTOMER))
+                        rows = db.execute(f"SELECT t.*, {last} FROM tickets t ORDER BY CASE status WHEN ? THEN 0 WHEN ? THEN 1 ELSE 2 END, deadline", (WAIT_SUPPORT, WAIT_CUSTOMER))
                     else:
                         return self.send(403, {"message": "Нет доступа"})
                     pending = {}
@@ -706,17 +923,22 @@ class Handler(BaseHTTPRequestHandler):
                         for tid_, kind in db.execute("SELECT p.ticket, p.kind FROM proposals p JOIN tickets t ON t.id=p.ticket WHERE p.decision IS NULL"
                                                      " AND (p.kind='A4' OR (p.kind='A1' AND (t.type IS NULL OR t.type!=p.draft)))"):
                             pending.setdefault(tid_, []).append(kind)
-                    return self.send(200, [{**summary(r), "ai": sorted(pending.get(r["id"], []))} for r in rows])
+                    return self.send(200, [{**summary(r), "ai": sorted(pending.get(r["id"], [])), "last_role": r["last_role"],
+                                            "mine": r["author"] == user["login"]} for r in rows])
                 if url.path.startswith("/api/tickets/"):
                     tid = url.path.rsplit("/", 1)[1]
                     as_engineer = engineer and query.get("view") != "client"
                     return self.send(200, full(db, tid, user, as_engineer))
+                if url.path == "/api/notifications" and query.get("view") == "client" and "client" in user["roles"]:
+                    rows = db.execute("SELECT n.* FROM notifications n JOIN tickets t ON t.id=n.ticket WHERE t.org=? AND n.kind IN (?,?,?)"
+                                      " ORDER BY n.at DESC, n.id DESC LIMIT 30", (user["org"], *CLIENT_KINDS))
+                    return self.send(200, [dict(n) for n in rows])
                 if url.path == "/api/notifications" and engineer:
                     channel = query.get("channel")
                     sql, args = "SELECT * FROM notifications", ()
                     if channel in ("email", "slack"):
                         sql, args = sql + " WHERE channel=?", (channel,)
-                    return self.send(200, [dict(n) for n in db.execute(sql + " ORDER BY id DESC LIMIT 300", args)])
+                    return self.send(200, [dict(n) for n in db.execute(sql + " ORDER BY at DESC, id DESC LIMIT 300", args)])
                 if url.path == "/api/reports" and ("head" in user["roles"] or engineer):
                     tz = zone("ORG-A")
                     start = datetime.combine(date.fromisoformat(query.get("from", "2026-01-01")), clock(0), tz).timestamp()
@@ -788,6 +1010,9 @@ class Handler(BaseHTTPRequestHandler):
                     if action == "close":
                         close(db, tid, user["name"])
                         return self.send(200, {"message": "Заявка закрыта"})
+                    if action == "simulate":
+                        text, source = simulate(db, tid, data.get("action"), user["name"])
+                        return self.send(200, {"message": f"Клиент ответил ({source})", "text": text})
         except (ValueError, TypeError, KeyError) as exc:
             return self.send(400, {"message": str(exc)})
         return self.send(404, {"message": "Не найдено"})
