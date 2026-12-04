@@ -84,7 +84,7 @@ python3 service/eval/eval_a4.py
 | space/ | Hugging Face Spaces (нужен план PRO): Dockerfile, запуск, описание, отправка |
 | Dockerfile, compose.yaml, server/, ../.devcontainer/ | Общий сервер: Codespaces или своя VM — приложение, сервер инструментов без сети, модель; учётные записи |
 | verify.py, verify_team.py, server/verify_shared.py | Автоматические проверки |
-| architecture.png, entities.png, deployment.png, modules.png, sequence.png, harness.png, trust.png, workplace.png, decision.png, portal.png, ticket-journal.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
+| architecture.png, entities.png, deployment.png, modules.png, sequence.png, harness.png, trust.png, workplace.png, decision.png, followup.png, portal.png, ticket-journal.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
 | index.html | Страница этапа на GitHub Pages: снимки сервиса, схемы, результаты по разделам |
 | eval/ | Замер черновика А4: 30 заявок с разметкой и 20 заявок с внедрёнными инструкциями (`python3 service/eval/eval_a4.py`) |
 
