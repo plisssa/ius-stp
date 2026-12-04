@@ -269,7 +269,7 @@ async function portal(selected) {
       h('div', {class: 'row spread'}, scope, waiting ? h('button', {type: 'button', class: 'new-chip', onclick: () => { P.scope = 'answer'; load(); }, tip: 'Показать заявки, где инженер ответил и ждёт реакции клиента'}, 'ждут ответа клиента: ' + waiting) : null), search, listBox)];
     if (selected) parts.unshift(await clientTicket(selected));
     side.replaceChildren(...parts);
-    mailBox.replaceChildren(...(mail.length ? mail.slice(0, 12).map(n => h('div', {class: 'mail'},
+    mailBox.replaceChildren(...(mail.length ? mail.slice(0, 6).map(n => h('div', {class: 'mail'},
       h('div', {class: 'row spread'}, h('b', {}, n.kind), h('small', {}, fmt(n.at))),
       h('small', {}, 'Кому: ' + n.recipients + ' · ', h('a', {href: '#/portal/' + n.ticket}, n.ticket)),
       h('p', {}, n.text.split('\n').slice(1).join(' ') || n.text))) : [h('p', {class: 'blank'}, 'Писем пока нет.')]));
