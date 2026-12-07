@@ -10,7 +10,15 @@ sudo chgrp 10001 team-access/users.json
 chmod 640 team-access/users.json
 sudo install -d -o 10001 -g 10001 -m 700 team-access/state
 compose=(docker compose -f compose.yaml -f server/compose.codespaces.yaml)
-"${compose[@]}" up -d --build app tools ollama
+# app и tools собираются из одного Dockerfile: по очереди, иначе параллельная сборка в Codespaces
+# портит кеш («parent snapshot … does not exist»). При сбое кеш сборки очищается и сборка повторяется.
+build() { "${compose[@]}" build app && "${compose[@]}" build tools; }
+if ! build; then
+    echo "Сборка не удалась — очищаю кеш сборки Docker и повторяю."
+    docker builder prune -af >/dev/null
+    build
+fi
+"${compose[@]}" up -d app tools ollama
 for attempt in {1..60}; do
     if "${compose[@]}" exec -T ollama ollama list >/dev/null 2>&1; then break; fi
     sleep 2
