@@ -395,10 +395,12 @@ async function engineerTicket(id, box, quiet) {
   }
   if (a2) {
     const rank = p => S.priorities.indexOf(p);
-    const differs = a2.draft !== t.priority && a2.confidence >= 0.6;
+    const critical = t.priority === 'P1';  // класса P1 нет в обучающих данных — несоответствие не оценивается
+    const differs = !critical && a2.draft !== t.priority && a2.confidence >= 0.6;
     ai.push(h('div', {class: 'proposal'},
-      h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А2 — проверка соответствия приоритета описанию (ИИ-02)'}, 'А2'), h('b', {}, 'Приоритет по описанию'), h('span', {class: 'state info-state', tip: 'Это подсказка: приоритет меняется только после обоснования клиента (BR-14)'}, 'подсказка')),
+      h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А2 — проверка соответствия приоритета описанию (ИИ-02): оценка приоритета по тексту сравнивается с указанным; при расхождении с уверенностью ≥ 0,6 — флаг'}, 'А2'), h('b', {}, 'Приоритет по описанию'), h('span', {class: 'state info-state', tip: 'Это подсказка: приоритет меняется только после обоснования клиента (BR-14)'}, 'подсказка')),
       h('p', {class: 'prop-value'}, `${a2.draft}`, h('small', {}, ` — указан ${t.priority}`)),
+      critical ? h('p', {class: 'muted'}, 'Для P1 модель несоответствие не оценивает: в обучающих данных нет критичных обращений.') : null,
       differs ? h('p', {class: 'flag'}, rank(a2.draft) > rank(t.priority) ? 'Описание похоже на менее срочное обращение. Можно запросить у клиента обоснование приоритета.' : 'Описание похоже на более срочное обращение. Проверьте, не занижен ли приоритет.') : null,
       meter(a2.confidence)));
   }

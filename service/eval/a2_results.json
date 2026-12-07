@@ -1,0 +1,43 @@
+{
+ "tickets": 240,
+ "by_priority": {
+  "P1": 0,
+  "P2": 115,
+  "P3": 82,
+  "P4": 43
+ },
+ "rows": [
+  {
+   "threshold": 0.4,
+   "recall": 0.73,
+   "false_alarm": 0.39,
+   "precision_share_50": 0.65,
+   "precision_share_20": 0.32,
+   "meets_II02_at_50": true
+  },
+  {
+   "threshold": 0.5,
+   "recall": 0.56,
+   "false_alarm": 0.22,
+   "precision_share_50": 0.72,
+   "precision_share_20": 0.39,
+   "meets_II02_at_50": false
+  },
+  {
+   "threshold": 0.6,
+   "recall": 0.35,
+   "false_alarm": 0.09,
+   "precision_share_50": 0.79,
+   "precision_share_20": 0.49,
+   "meets_II02_at_50": false
+  },
+  {
+   "threshold": 0.7,
+   "recall": 0.2,
+   "false_alarm": 0.04,
+   "precision_share_50": 0.83,
+   "precision_share_20": 0.55,
+   "meets_II02_at_50": false
+  }
+ ]
+}
