@@ -30,6 +30,7 @@ from urllib.request import ProxyHandler, Request, build_opener
 from zoneinfo import ZoneInfo
 
 import classifier
+import priority as priority_rules
 
 ROOT = Path(__file__).resolve().parent
 WEB = ROOT / "web"
@@ -47,7 +48,7 @@ LOCAL = build_opener(ProxyHandler({}))
 MANIFEST = json.loads((ROOT / "tools.json").read_text())
 ALLOWED = {name for server in MANIFEST["servers"].values() for name in server if name != "transport"}
 ALLOWED.update(MANIFEST["localAdapters"])
-SCHEMA_VERSION = 3  # 3 — демо-история заявок при первом запуске
+SCHEMA_VERSION = 4  # 3 — демо-история заявок; 4 — А2 с правилами приоритизации (пересоздание базы стенда)
 
 TYPES = ["Вопрос по функционалу", "Вопрос по конфигурации", "Ошибка", "Вопрос о версиях"]  # ASM-11
 TOPICS = [a["topic"] for a in DATA["articles"]]
@@ -197,17 +198,18 @@ def next_number(db):
     return f"ES-{top + 1:04d}"  # ASM-05: после ES-9999 номер продолжается.
 
 
-def classify(db, ticket_id, title, body, priority):
-    """Предложения А1 (тип) и А2 (приоритет по описанию) от обученного классификатора."""
+def classify(db, ticket_id, title, body, priority, type_=None):
+    """Предложения А1 (тип — обученный классификатор) и А2 (приоритет по описанию — правила приоритизации и классификатор)."""
     if not classifier.available():
         return
-    result = classifier.predict(title + ". " + body)
-    t, p = result["type"], result["priority"]
+    t = classifier.predict(title + ". " + body)["type"]
+    p = priority_rules.estimate(title, body, type_)
+    reasons = "; ".join(p["reasons"])
     db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,NULL,NULL,NULL,?)",
                (uuid.uuid4().hex, ticket_id, "A1", t["label"], "классификатор " + classifier.version(), t["p"], now()))
     db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,NULL,NULL,NULL,?)",
-               (uuid.uuid4().hex, ticket_id, "A2", p["label"], "классификатор " + classifier.version(), p["p"], now()))
-    audit(db, ticket_id, "ассистент", "Классификатор", f"тип: {t['label']} ({t['p']:.2f}); приоритет по описанию: {p['label']} ({p['p']:.2f}), указан {priority}")
+               (uuid.uuid4().hex, ticket_id, "A2", p["label"], "правила приоритизации и классификатор: " + reasons, p["p"], now()))
+    audit(db, ticket_id, "ассистент", "Классификатор", f"тип: {t['label']} ({t['p']:.2f}); приоритет по описанию: {p['label']} ({p['p']:.2f}; {reasons}), указан {priority}")
 
 
 def register(db, org, author, author_name, title, body, topic, type_, priority, source, at=None, quiet=False):
@@ -221,7 +223,7 @@ def register(db, org, author, author_name, title, body, topic, type_, priority, 
     db.execute("INSERT INTO messages(ticket,at,author,role,text) VALUES(?,?,?,?,?)", (tid, registered, author_name, "client", body))
     shown = datetime.fromtimestamp(due, zone(org)).strftime("%d.%m %H:%M")
     audit(db, tid, "портал", "Регистрация", f"{WAIT_SUPPORT} · Unassigned · срок {shown}")
-    classify(db, tid, title, body, priority)
+    classify(db, tid, title, body, priority, type_)
     if not quiet:
         notify_engineers_email(db, tid, "Новая заявка", f"{tid} · {priority} · {org} · {title}\n{body[:300]}")
         notify(db, tid, "slack", "#support", "Новая заявка", f"Новая заявка {tid} ({priority}, {org}): {title}")
@@ -241,7 +243,7 @@ def seed(db):
         db.execute("INSERT INTO messages(ticket,at,author,role,text) VALUES(?,?,?,?,?)", (tid, registered, author_name, "client", t["body"]))
         shown = datetime.fromtimestamp(due, zone(t["org"])).strftime("%d.%m %H:%M")
         audit(db, tid, "портал", "Регистрация", f"{WAIT_SUPPORT} · Unassigned · срок {shown}")
-        classify(db, tid, t["title"], t["body"], t["priority"])
+        classify(db, tid, t["title"], t["body"], t["priority"], t.get("type"))
     if DEMO_HISTORY:
         seed_history(db)
 
