@@ -2,6 +2,7 @@
 !Dockerfile
 !app.py
 !classifier.py
+!priority.py
 !mcp_stdio.py
 !data.json
 !sla.json
