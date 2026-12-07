@@ -3,11 +3,10 @@
 Запуск из корня проекта: python3 stage2/eval/eval_a2.py → stage2/eval/a2_results.json и сводка в stdout.
 
 ИИ-02 (этап 1): полнота ≥ 70 % при точности ≥ 60 % на заявках, где инженер менял приоритет.
-Таких заявок в открытом наборе нет, поэтому несоответствие моделируется на 240 заявках стенда, не входивших
-в обучение: «согласованный» случай — указан размеченный приоритет, «несогласованный» — приоритет, сдвинутый
-на один уровень (P2↔P3↔P4). А2 сообщает о несоответствии, если оценка классификатора отличается от указанного
-приоритета и уверенность не ниже порога. Точность зависит от доли заявок с неверным приоритетом, поэтому
-приводится для долей 50 % и 20 %. Класса P1 в обучающих данных нет: для P1 А2 несоответствие не оценивает.
+Выборка — eval/a2_labels.json: 240 заявок стенда (не входили в обучение классификатора), для каждой указан
+приоритет клиента (stated) и приоритет после проверки по правилам приоритизации (corrected).
+Правила А2 настраивались на части dev (нечётные номера), результат — на отложенной части test (чётные).
+Сравниваются А2 этапа 2 (только классификатор, P2–P4, порог 0,6) и А2 с правилами приоритизации (priority.py, P1–P4).
 """
 import json
 import sys
@@ -16,33 +15,49 @@ from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent))
 import classifier  # noqa: E402
+import priority  # noqa: E402
 
-LEVELS = ["P2", "P3", "P4"]
-tickets = [t for t in json.loads((HERE.parent / "data.json").read_text())["tickets"] if t.get("row")]
-preds = [classifier.predict(t["title"] + ". " + t["body"])["priority"] for t in tickets]
-
-
-def evaluate(threshold):
-    tp = fp = fn = tn = 0
-    for t, p in zip(tickets, preds):
-        flag = p["label"] != t["priority"] and p["p"] >= threshold
-        fp, tn = fp + flag, tn + (not flag)
-        i = LEVELS.index(t["priority"])
-        for j in (i - 1, i + 1):
-            if 0 <= j < len(LEVELS):
-                flag = p["label"] != LEVELS[j] and p["p"] >= threshold
-                tp, fn = tp + flag, fn + (not flag)
-    recall, false_alarm = tp / (tp + fn), fp / (fp + tn)
-    precision = {share: round(recall * share / (recall * share + false_alarm * (1 - share)), 2) for share in (0.5, 0.2)}
-    return {"threshold": threshold, "recall": round(recall, 2), "false_alarm": round(false_alarm, 2),
-            "precision_share_50": precision[0.5], "precision_share_20": precision[0.2],
-            "meets_II02_at_50": recall >= 0.7 and precision[0.5] >= 0.6}
+labels = json.loads((HERE / "a2_labels.json").read_text())
+tickets = {t["id"]: t for t in json.loads((HERE.parent / "data.json").read_text())["tickets"]}
 
 
-results = {"tickets": len(tickets), "by_priority": {p: sum(t["priority"] == p for t in tickets) for p in ["P1", *LEVELS]},
-           "rows": [evaluate(th) for th in (0.4, 0.5, 0.6, 0.7)]}
+def classifier_only(t):
+    r = classifier.predict(t["title"] + ". " + t["body"])["priority"]
+    return r["label"], r["p"]
+
+
+def with_rules(t):
+    r = priority.estimate(t["title"], t["body"], t.get("type"))
+    return r["label"], r["p"]
+
+
+def evaluate(method, part, threshold=0.6):
+    tp = fp = fn = tn = right = 0
+    p1 = {"tp": 0, "fp": 0, "fn": 0}
+    rows = [x for x in labels["tickets"] if x["part"] == part]
+    for x in rows:
+        label, p = method(tickets[x["id"]])
+        right += label == x["corrected"]
+        flag = label != x["stated"] and p >= threshold
+        changed = x["stated"] != x["corrected"]
+        tp, fp, fn, tn = tp + (flag and changed), fp + (flag and not changed), fn + (not flag and changed), tn + (not flag and not changed)
+        p1["tp"] += label == "P1" and x["corrected"] == "P1"
+        p1["fp"] += label == "P1" and x["corrected"] != "P1"
+        p1["fn"] += label != "P1" and x["corrected"] == "P1"
+    recall, precision = tp / (tp + fn), (tp / (tp + fp) if tp + fp else 0.0)
+    false_alarm = fp / (fp + tn) if fp + tn else 0.0
+    at20 = recall * 0.2 / (recall * 0.2 + false_alarm * 0.8) if recall or false_alarm else 0.0
+    return {"part": part, "tickets": len(rows), "changed": tp + fn, "recall": round(recall, 2), "precision": round(precision, 2),
+            "false_alarm": round(false_alarm, 2), "precision_if_20pct_changed": round(at20, 2), "estimate_accuracy": round(right / len(rows), 2),
+            "p1_found": f"{p1['tp']} из {p1['tp'] + p1['fn']}", "p1_false": p1["fp"],
+            "meets_II02": recall >= 0.7 and precision >= 0.6}
+
+
+results = {"sample": labels["description"], "classifier_only": {p: evaluate(classifier_only, p) for p in ("dev", "test")},
+           "with_rules": {p: evaluate(with_rules, p) for p in ("dev", "test")}}
 (HERE / "a2_results.json").write_text(json.dumps(results, ensure_ascii=False, indent=1) + "\n")
-print("Заявок:", results["tickets"], results["by_priority"])
-for r in results["rows"]:
-    print(f"порог {r['threshold']}: полнота {r['recall']}, ложные срабатывания {r['false_alarm']}, "
-          f"точность при 50 % — {r['precision_share_50']}, при 20 % — {r['precision_share_20']}; ИИ-02 при 50 %: {'да' if r['meets_II02_at_50'] else 'нет'}")
+for name, title in (("classifier_only", "А2 этапа 2: только классификатор (P2–P4)"), ("with_rules", "А2 с правилами приоритизации (P1–P4)")):
+    for part in ("dev", "test"):
+        r = results[name][part]
+        print(f"{title}, {part}: полнота {r['recall']}, точность {r['precision']}, ложные срабатывания {r['false_alarm']}, "
+              f"точность при доле 20 % {r['precision_if_20pct_changed']}, P1 найдено {r['p1_found']}; ИИ-02: {'да' if r['meets_II02'] else 'нет'}")

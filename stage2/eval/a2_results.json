@@ -1,43 +1,59 @@
 {
- "tickets": 240,
- "by_priority": {
-  "P1": 0,
-  "P2": 115,
-  "P3": 82,
-  "P4": 43
- },
- "rows": [
-  {
-   "threshold": 0.4,
-   "recall": 0.73,
-   "false_alarm": 0.39,
-   "precision_share_50": 0.65,
-   "precision_share_20": 0.32,
-   "meets_II02_at_50": true
-  },
-  {
-   "threshold": 0.5,
-   "recall": 0.56,
-   "false_alarm": 0.22,
-   "precision_share_50": 0.72,
-   "precision_share_20": 0.39,
-   "meets_II02_at_50": false
-  },
-  {
-   "threshold": 0.6,
-   "recall": 0.35,
+ "sample": "Выборка заявок с исправленным приоритетом для ИИ-02: stated — приоритет, указанный клиентом (разметка набора), corrected — приоритет после проверки по правилам приоритизации policy. Заявки с чётным номером — отложенная часть (test), с нечётным — часть для настройки (dev).",
+ "classifier_only": {
+  "dev": {
+   "part": "dev",
+   "tickets": 120,
+   "changed": 75,
+   "recall": 0.11,
+   "precision": 0.67,
    "false_alarm": 0.09,
-   "precision_share_50": 0.79,
-   "precision_share_20": 0.49,
-   "meets_II02_at_50": false
+   "precision_if_20pct_changed": 0.23,
+   "estimate_accuracy": 0.38,
+   "p1_found": "0 из 9",
+   "p1_false": 0,
+   "meets_II02": false
   },
-  {
-   "threshold": 0.7,
-   "recall": 0.2,
-   "false_alarm": 0.04,
-   "precision_share_50": 0.83,
-   "precision_share_20": 0.55,
-   "meets_II02_at_50": false
+  "test": {
+   "part": "test",
+   "tickets": 120,
+   "changed": 77,
+   "recall": 0.08,
+   "precision": 0.6,
+   "false_alarm": 0.09,
+   "precision_if_20pct_changed": 0.17,
+   "estimate_accuracy": 0.35,
+   "p1_found": "0 из 11",
+   "p1_false": 0,
+   "meets_II02": false
   }
- ]
+ },
+ "with_rules": {
+  "dev": {
+   "part": "dev",
+   "tickets": 120,
+   "changed": 75,
+   "recall": 0.76,
+   "precision": 0.9,
+   "false_alarm": 0.13,
+   "precision_if_20pct_changed": 0.59,
+   "estimate_accuracy": 0.8,
+   "p1_found": "8 из 9",
+   "p1_false": 0,
+   "meets_II02": true
+  },
+  "test": {
+   "part": "test",
+   "tickets": 120,
+   "changed": 77,
+   "recall": 0.86,
+   "precision": 0.89,
+   "false_alarm": 0.19,
+   "precision_if_20pct_changed": 0.54,
+   "estimate_accuracy": 0.76,
+   "p1_found": "10 из 11",
+   "p1_false": 2,
+   "meets_II02": true
+  }
+ }
 }

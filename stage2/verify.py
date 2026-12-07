@@ -38,6 +38,14 @@ with tempfile.TemporaryDirectory() as directory:
     guess = classifier.predict("После обновления приложение падает при запуске, ошибка доступа к базе данных")
     assert guess["type"]["label"] in app.TYPES and guess["priority"]["label"] in app.PRIORITIES
     print("Классификатор: предложения А1 и А2 созданы при регистрации, пример:", guess["type"]["label"], guess["priority"]["label"])
+    leak = app.priority_rules.estimate("Утечка данных пациентов", "Обнаружен несанкционированный доступ к медицинским данным больницы.", "Ошибка")
+    ask = app.priority_rules.estimate("Интеграция с CRM", "Не могли бы вы предоставить подробную информацию об интеграции с CRM?", "Вопрос по функционалу")
+    assert leak["label"] == "P1" and leak["reasons"] and ask["label"] == "P4", (leak, ask)
+    with app.tx(db):
+        p1 = app.register(db, "ORG-A", "client1", "Клиент Один", "Утечка данных пациентов", "Обнаружен несанкционированный доступ к медицинским данным.", "Подключение", "Ошибка", "P3", "портал", quiet=True)
+    a2 = db.execute("SELECT draft, source FROM proposals WHERE ticket=? AND kind='A2'", (p1,)).fetchone()
+    assert a2["draft"] == "P1" and "несанкционированный доступ" in a2["source"], dict(a2)
+    print("А2: правила приоритизации — P1 для утечки данных с обоснованием, P4 для запроса информации")
 
     for n in range(20):
         try:
