@@ -89,6 +89,6 @@ python3 stage2/eval/eval_a4.py
 | architecture.png, entities.png, deployment.png, modules.png, sequence.png, harness.png, trust.png, workplace.png, decision.png, followup.png, portal.png, ticket-journal.png, mockups/ | Схемы, снимки экрана и макеты отчёта |
 | journal.md | Журнал реализации с точками проверки |
 | index.html | Страница этапа на GitHub Pages: снимки сервиса, схемы, результаты по пунктам задания |
-| eval/ | Замер черновика А4: 30 заявок с разметкой и 20 заявок с внедрёнными инструкциями (`python3 stage2/eval/eval_a4.py`) |
+| eval/ | Замер черновика А4: 30 заявок с разметкой и 20 заявок с внедрёнными инструкциями (`python3 stage2/eval/eval_a4.py`); выявление несоответствия приоритета А2 по ИИ-02 (`python3 stage2/eval/eval_a2.py`) |
 
 Компоновка рабочего места (очередь, история и редактор, параметры заявки) следует принятой в системах поддержки — см. [Zendesk Agent Workspace](https://support.zendesk.com/hc/en-us/articles/4408881937306-Getting-started-with-Zendesk-Suite-Introduction).
