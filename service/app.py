@@ -48,16 +48,23 @@ LOCAL = build_opener(ProxyHandler({}))
 MANIFEST = json.loads((ROOT / "tools.json").read_text())
 ALLOWED = {name for server in MANIFEST["servers"].values() for name in server if name != "transport"}
 ALLOWED.update(MANIFEST["localAdapters"])
-SCHEMA_VERSION = 4  # 3 — демо-история заявок; 4 — А2 с правилами приоритизации (пересоздание базы стенда)
+SCHEMA_VERSION = 5  # 3 — демо-история; 4 — А2 с правилами приоритизации; 5 — обоснования, А3, настройки ассистента
 
 TYPES = ["Вопрос по функционалу", "Вопрос по конфигурации", "Ошибка", "Вопрос о версиях"]  # ASM-11
 TOPICS = [a["topic"] for a in DATA["articles"]]
 PRIORITIES = ["P1", "P2", "P3", "P4"]
 WAIT_SUPPORT, WAIT_CUSTOMER, CLOSED = "Waiting for support", "Waiting for customer", "Closed"
-ROLES = ("client", "engineer", "head")
+ROLES = ("client", "engineer", "head", "admin")
 HEAD = "Руководитель поддержки"
 DEMO = {"login": "demo", "name": "Инженер Демо", "roles": list(ROLES), "org": "ORG-A"}
-DEMO_HISTORY = os.getenv("STP_DEMO_HISTORY", "1") != "0"  # история заявок за последние две недели для показа
+DEMO_HISTORY = os.getenv("STP_DEMO_HISTORY", "1") != "0"
+AUTO_ASSIST = os.getenv("STP_AUTO_ASSIST", "1") != "0"  # EARS-14: предложения формируются сами при регистрации и ответе клиента
+# Настройки ассистента (ИИ-08, ИИ-10, ИИ-12, НФТ-12): меняет администратор в разделе «ИИ-ассистент», без изменения кода.
+AI_DEFAULTS = {"ai.enabled": "1", "ai.A1": "1", "ai.A2": "1", "ai.A3": "1", "ai.A4": "1", "ai.threshold": "0.6",
+               "ai.accept_min.A1": "0.6", "ai.accept_min.A3": "0.6", "ai.accept_min.A4": "0.5", "ai.min_decisions": "10",
+               "ai.cost_per_hour": "60", "ai.budget_per_ticket": "0.5"}
+AI_NAMES = {"A1": "А1 · тип обращения", "A2": "А2 · приоритет по описанию", "A3": "А3 · исполнитель", "A4": "А4 · черновик ответа"}
+LEVEL_FOR = {"P1": "L3", "P2": "L2"}  # ИИ-03: минимальный уровень инженера по приоритету, иначе L1  # история заявок за последние две недели для показа
 CLIENTS = ["И. Петров", "А. Соколова", "М. Лебедев", "О. Кузнецова", "Д. Морозов", "Е. Волкова", "С. Новиков", "Н. Фёдорова"]
 # Ответ клиента на диагностический вопрос статьи — для демо-истории и имитации ответа клиента.
 CLIENT_DETAILS = {
@@ -89,10 +96,11 @@ SCHEMA = """
 CREATE TABLE tickets(id TEXT PRIMARY KEY, org TEXT, author TEXT, author_name TEXT, title TEXT, body TEXT,
   topic TEXT, type TEXT, priority TEXT, registered REAL, deadline REAL, status TEXT, assignee TEXT,
   answered REAL, answer TEXT, closed REAL, close_reason TEXT, satisfied INTEGER, warned INTEGER DEFAULT 0,
-  breached INTEGER DEFAULT 0, source TEXT);
+  breached INTEGER DEFAULT 0, source TEXT, ai_state TEXT);
 CREATE TABLE messages(id INTEGER PRIMARY KEY, ticket TEXT, at REAL, author TEXT, role TEXT, text TEXT);
 CREATE TABLE proposals(id TEXT PRIMARY KEY, ticket TEXT, kind TEXT, draft TEXT, source TEXT, confidence REAL,
-  decision TEXT, decided_by TEXT, decided_at REAL, created REAL);
+  decision TEXT, decided_by TEXT, decided_at REAL, created REAL, reason TEXT, seconds REAL, tokens INTEGER);
+CREATE TABLE settings(key TEXT PRIMARY KEY, value TEXT);
 CREATE TABLE audit(ticket TEXT, at TEXT, actor TEXT, event TEXT, detail TEXT);
 CREATE TABLE notifications(id INTEGER PRIMARY KEY, at REAL, ticket TEXT, channel TEXT, recipients TEXT, kind TEXT, text TEXT);
 """
@@ -172,6 +180,20 @@ def audit(db, ticket, actor, event, detail=""):
     db.execute("INSERT INTO audit VALUES(?,?,?,?,?)", (ticket, iso(), actor, event, detail))
 
 
+def setting(db, key):
+    row = db.execute("SELECT value FROM settings WHERE key=?", (key,)).fetchone()
+    return row[0] if row else AI_DEFAULTS[key]
+
+
+def ai_on(db, function):
+    """Ассистент и функция включены администратором (ИИ-08)."""
+    return setting(db, "ai.enabled") == "1" and setting(db, "ai." + function) == "1"
+
+
+def threshold(db):
+    return float(setting(db, "ai.threshold"))
+
+
 def engineers():
     if ACCOUNTS is None:
         return [DEMO["name"]]
@@ -198,17 +220,40 @@ def next_number(db):
     return f"ES-{top + 1:04d}"  # ASM-05: после ES-9999 номер продолжается.
 
 
+def add_proposal(db, ticket, kind, draft, source, confidence, reason, created=None, pid=None, decision=None,
+                 decided_by=None, decided_at=None, seconds=None, tokens=None):
+    """Предложение ассистента: черновик, источник, уверенность и обоснование (ИИ-05)."""
+    pid = pid or uuid.uuid4().hex
+    db.execute("INSERT INTO proposals(id,ticket,kind,draft,source,confidence,decision,decided_by,decided_at,created,reason,seconds,tokens)"
+               " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)", (pid, ticket, kind, draft, source, confidence, decision, decided_by, decided_at,
+                                                    created if created is not None else now(), reason, seconds, tokens))
+    return pid
+
+
 def classify(db, ticket_id, title, body, priority, type_=None):
     """Предложения А1 (тип — обученный классификатор) и А2 (приоритет по описанию — правила приоритизации и классификатор)."""
     if not classifier.available():
         return
     t = classifier.predict(title + ". " + body)["type"]
+    words = classifier.explain(title + ". " + body, "type", t["label"])
+    version = priority_rules.version_question(title, body)
+    if version:  # четвёртый тип справочника (ASM-11) — правило, в обучающем наборе его нет
+        t, words = {"label": "Вопрос о версиях", "p": 0.85}, None
     p = priority_rules.estimate(title, body, type_)
     reasons = "; ".join(p["reasons"])
-    db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,NULL,NULL,NULL,?)",
-               (uuid.uuid4().hex, ticket_id, "A1", t["label"], "классификатор " + classifier.version(), t["p"], now()))
-    db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,NULL,NULL,NULL,?)",
-               (uuid.uuid4().hex, ticket_id, "A2", p["label"], "правила приоритизации и классификатор: " + reasons, p["p"], now()))
+    hidden = []
+    for kind, label, conf, source, reason in (
+            ("A1", t["label"], t["p"], "правило типов" if version else "классификатор " + classifier.version(),
+             version or ("в тексте: " + ", ".join("«" + w + "»" for w in words) if words else "оценка классификатора по тексту")),
+            ("A2", p["label"], p["p"], "правила приоритизации и классификатор", reasons)):
+        if not ai_on(db, kind):
+            hidden.append(f"{kind}: отключено администратором")
+        elif conf < threshold(db):  # ИИ-08: предложение ниже порога уверенности не показывается
+            hidden.append(f"{kind}: уверенность {conf:.2f} ниже порога {threshold(db):.2f}")
+        else:
+            add_proposal(db, ticket_id, kind, label, source, conf, reason)
+    if hidden:
+        audit(db, ticket_id, "ассистент", "Предложение не показано", "; ".join(hidden))
     audit(db, ticket_id, "ассистент", "Классификатор", f"тип: {t['label']} ({t['p']:.2f}); приоритет по описанию: {p['label']} ({p['p']:.2f}; {reasons}), указан {priority}")
 
 
@@ -224,6 +269,8 @@ def register(db, org, author, author_name, title, body, topic, type_, priority, 
     shown = datetime.fromtimestamp(due, zone(org)).strftime("%d.%m %H:%M")
     audit(db, tid, "портал", "Регистрация", f"{WAIT_SUPPORT} · Unassigned · срок {shown}")
     classify(db, tid, title, body, priority, type_)
+    if AUTO_ASSIST and source == "портал":
+        threading.Thread(target=auto_assist, args=(tid, 1.0), daemon=True).start()
     if not quiet:
         notify_engineers_email(db, tid, "Новая заявка", f"{tid} · {priority} · {org} · {title}\n{body[:300]}")
         notify(db, tid, "slack", "#support", "Новая заявка", f"Новая заявка {tid} ({priority}, {org}): {title}")
@@ -344,9 +391,9 @@ def history(db, rnd, kind, t, eng, article):
         digest = hashlib.sha256(tid.encode()).hexdigest()
         put_audit(answered - 180, "harness", "tickets.get", json.dumps({"id": tid}) + " → " + digest[:12])
         put_audit(answered - 178, "harness", "kb.search", json.dumps({"topic": t["topic"]}, ensure_ascii=False) + " → " + digest[12:24])
-        pid = uuid.uuid4().hex
-        db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,?,?,?,?)", (pid, tid, "A4", question, article["id"], round(rnd.uniform(0.82, 0.95), 2),
-                                                                           mode, eng, answered, answered - 175))
+        pid = add_proposal(db, tid, "A4", question, article["id"], round(rnd.uniform(0.82, 0.95), 2),
+                           f"диагностический вопрос статьи {article['id']} по категории «{t['topic']}»", created=answered - 175,
+                           decision=mode, decided_by=eng, decided_at=answered, seconds=round(rnd.uniform(0.3, 0.6), 2), tokens=rnd.randint(380, 520))
         put_audit(answered - 175, "harness", "proposal.save", json.dumps({"source": article["id"]}) + " → " + digest[24:36])
     put_msg(answered, eng, "engineer", text)
     outcome = "SLA соблюдён" if answered <= due else f"SLA нарушен на {math.ceil((answered - due) / 60)} мин"
@@ -399,7 +446,7 @@ def init():
     Path(DB).parent.mkdir(parents=True, exist_ok=True)
     with closing(connect()) as db:
         if db.execute("PRAGMA user_version").fetchone()[0] < SCHEMA_VERSION:
-            for table in ("tickets", "messages", "proposals", "audit", "notifications"):
+            for table in ("tickets", "messages", "proposals", "audit", "notifications", "settings"):
                 db.execute(f"DROP TABLE IF EXISTS {table}")
             db.executescript(SCHEMA)
             db.execute(f"PRAGMA user_version={SCHEMA_VERSION}")
@@ -462,10 +509,14 @@ def suggest(db, ticket_id):
     state = ticket_row(db, ticket_id)
     if state["status"] != WAIT_SUPPORT:
         raise ValueError("Черновик готовится, когда заявка ждёт ответа поддержки (Waiting for support)")
+    if not ai_on(db, "A4"):
+        raise ValueError("Черновик ИИ отключён администратором — ответьте клиенту вручную")
     followup = state["answered"] is not None
     started = time.monotonic()
+    limit = threshold(db)
     ticket = invoke(db, ticket_id, "tickets.get", {"id": ticket_id}, lambda: read_tool("tickets.get", {"id": ticket_id}))
     article = invoke(db, ticket_id, "kb.search", {"topic": ticket["topic"]}, lambda: read_tool("kb.search", {"topic": ticket["topic"]}))
+    similar = invoke(db, ticket_id, "tickets.search_similar", {"id": ticket_id}, lambda: read_tool("tickets.search_similar", {"id": ticket_id}))
     option = article["solution"] if followup else article["question"]
     schema = {"type": "object", "properties": {"draft": {"type": "string", "enum": [option, MANUAL]},
                                                "source": {"type": "string", "enum": [article["id"]]}, "confidence": {"type": "number"}},
@@ -486,7 +537,7 @@ def suggest(db, ticket_id):
         result = json.loads(output["response"])
         draft, source, confidence = result["draft"], result["source"], result["confidence"]
         if (not isinstance(draft, str) or draft not in (option, MANUAL) or source != article["id"]
-                or type(confidence) not in (int, float) or not math.isfinite(confidence) or not .6 <= confidence <= 1
+                or type(confidence) not in (int, float) or not math.isfinite(confidence) or not limit <= confidence <= 1
                 or time.monotonic() - started >= 60):
             raise ValueError("Результат не прошёл проверку")
     except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
@@ -499,13 +550,21 @@ def suggest(db, ticket_id):
         else:
             reason = "Черновик не прошёл проверку."
         audit(db, ticket_id, "harness", "Ручная обработка", reason)
+        db.execute("UPDATE tickets SET ai_state=? WHERE id=?", ("Ассистент недоступен: " + reason.rstrip("."), ticket_id))  # EARS-15
         db.commit()
         return reason + " Можно ответить вручную или повторить запрос."
     if draft == MANUAL:  # модель считает, что статья не подходит: черновика нет, отвечает инженер
         audit(db, ticket_id, "harness", "Рекомендация: ручная диагностика", f"{article['id']} не подходит · уверенность {confidence:.2f}")
+        db.execute("UPDATE tickets SET ai_state=NULL WHERE id=?", (ticket_id,))
         db.commit()
         return "ИИ считает, что ответ из статьи " + article["id"] + " не подходит, — нужна ручная диагностика. Ответьте клиенту сами."
     pid = uuid.uuid4().hex
+    seconds = round(time.monotonic() - started, 2)
+    reason = (f"клиент ответил — типовое решение статьи {article['id']} по категории «{ticket['topic']}»" if followup
+              else f"диагностический вопрос статьи {article['id']} по категории «{ticket['topic']}»: сведений для диагностики в обращении нет")
+    if similar:
+        reason += "; похожие решённые заявки: " + ", ".join(x["id"] for x in similar[:3])
+        source = source + " · " + ", ".join(x["id"] for x in similar[:3])
 
     def save():
         db.execute("BEGIN IMMEDIATE")
@@ -514,10 +573,153 @@ def suggest(db, ticket_id):
             return pending[0]
         if db.execute("SELECT status FROM tickets WHERE id=?", (ticket_id,)).fetchone()[0] != WAIT_SUPPORT:
             raise ValueError("Заявка уже не ждёт ответа поддержки")
-        db.execute("INSERT INTO proposals VALUES(?,?,?,?,?,?,NULL,NULL,NULL,?)", (pid, ticket_id, "A4", draft, source, confidence, now()))
+        add_proposal(db, ticket_id, "A4", draft, source, confidence, reason, pid=pid, seconds=seconds,
+                     tokens=(output.get("prompt_eval_count") or 0) + (output.get("eval_count") or 0))
+        db.execute("UPDATE tickets SET ai_state=NULL WHERE id=?", (ticket_id,))
         return pid
-    invoke(db, ticket_id, "proposal.save", {"source": source, "confidence": confidence, "draft_hash": hashlib.sha256(draft.encode()).hexdigest()}, save)
+    invoke(db, ticket_id, "proposal.save", {"source": article["id"], "confidence": confidence, "draft_hash": hashlib.sha256(draft.encode()).hexdigest()}, save)
     return "Черновик " + ("следующего" if followup else "первого") + " ответа готов к проверке"
+
+
+def recommend(db, ticket_id):
+    """А3 (ИИ-03): рекомендация исполнителя. Детерминированный фильтр компетенции и уровня (MCP-STAFF),
+    затем ранжирование: меньшая загрузка, больше прошлых заявок организации, выше уровень."""
+    t = ticket_row(db, ticket_id)
+    if t["status"] == CLOSED or t["assignee"]:
+        raise ValueError("Исполнитель уже есть или заявка закрыта")
+    if not ai_on(db, "A3"):
+        raise ValueError("Рекомендация исполнителя отключена администратором")
+    if db.execute("SELECT 1 FROM proposals WHERE ticket=? AND kind='A3' AND decision IS NULL", (ticket_id,)).fetchone():
+        return "Рекомендация уже ждёт решения"
+    need = LEVEL_FOR.get(t["priority"], "L1")
+    args = {"topic": t["topic"], "level": need}
+    found = invoke(db, ticket_id, "staff.get_candidates", args, lambda: read_tool("staff.get_candidates", args))
+    if not found:
+        audit(db, ticket_id, "harness", "А3: нет кандидата", f"нет инженера с компетенцией «{t['topic']}» и уровнем не ниже {need}")
+        db.commit()
+        return f"Нет инженера с компетенцией «{t['topic']}» и уровнем не ниже {need} — назначьте вручную"
+    for c in found:
+        q = {"engineer": c["name"], "org": t["org"]}
+        c["history"] = invoke(db, ticket_id, "staff.get_history_with_org", q, lambda q=q: read_tool("staff.get_history_with_org", q))["tickets"]
+    ranked = sorted(found, key=lambda c: (c["load"], -c["history"], -int(c["level"][1])))
+    best = ranked[0]
+    clear = len(ranked) == 1 or (ranked[1]["load"], -ranked[1]["history"]) != (best["load"], -best["history"])
+    reason = (f"компетенция «{t['topic']}», уровень {best['level']} (нужен не ниже {need}); загрузка {best['load']} заявок; "
+              f"прошлых заявок {t['org']}: {best['history']}; кандидатов после фильтра: {len(found)}")
+    with tx(db):
+        add_proposal(db, ticket_id, "A3", best["name"], "MCP-STAFF", 0.9 if clear else 0.7, reason)
+        audit(db, ticket_id, "harness", "proposal.save", json.dumps({"kind": "A3", "engineer": best["name"]}, ensure_ascii=False))
+    return f"Рекомендован исполнитель {best['name']}"
+
+
+def level_of(name):
+    person = next((p for p in DATA.get("staff", []) if p["name"] == name), None)
+    return int(person["level"][1]) if person else 1
+
+
+def assign(db, tid, body, actor):
+    """Решение по А3, ручное назначение (BR-06, EARS-08) и эскалация на инженера уровнем выше (BR-15, EARS-09)."""
+    action, value, why = body.get("action"), body.get("value"), (body.get("reason") or "").strip()
+    names = [p["name"] for p in DATA.get("staff", [])]
+    with tx(db):
+        t = ticket_row(db, tid)
+        if t["status"] == CLOSED:
+            raise ValueError("Заявка закрыта")
+        row = db.execute("SELECT id, draft FROM proposals WHERE id=? AND ticket=? AND kind='A3' AND decision IS NULL",
+                         (body.get("proposal"), tid)).fetchone() if body.get("proposal") else None
+        if action == "Принять":
+            if not row:
+                raise ValueError("Рекомендация уже рассмотрена или недоступна")
+            value, why = row["draft"], why or "рекомендация ассистента А3"
+        elif action in ("Изменить", "Вручную", "Эскалация"):
+            if value not in names:
+                raise ValueError("Выберите инженера из справочника")
+            if not why:
+                raise ValueError("Укажите причину назначения")
+            if action == "Эскалация" and level_of(value) <= level_of(t["assignee"]):
+                raise ValueError("Эскалация — только на инженера более высокого уровня")
+        elif action != "Отклонить" or not row:
+            raise ValueError("Неизвестное решение")
+        if row:
+            db.execute("UPDATE proposals SET decision=?,decided_by=?,decided_at=? WHERE id=?", (action, actor, now(), row["id"]))
+        if action == "Отклонить":
+            audit(db, tid, actor, "Исполнитель: Отклонить", row["draft"])
+            return
+        db.execute("UPDATE tickets SET assignee=? WHERE id=?", (value, tid))
+        event = "Эскалация" if action == "Эскалация" else "Назначение: " + action
+        audit(db, tid, actor, event, f"{t['assignee'] or 'Unassigned'} → {value} · причина: {why}")
+        notify(db, tid, "email", value, event.split(":")[0], f"{tid} · {t['priority']} · {t['title']}\n{actor}: {why}")
+        notify(db, tid, "slack", "#support", event.split(":")[0], f"{tid}: {t['assignee'] or 'Unassigned'} → {value} ({actor})")
+
+
+def remote_consent(db, tid, consent, actor):
+    """EARS-13: для клиентов с расширенной поддержкой работы с приостановкой ПО — только с записанным согласием клиента."""
+    with tx(db):
+        t = ticket_row(db, tid)
+        if not SLA[t["org"]].get("extended"):
+            raise ValueError("У организации нет расширенной поддержки")
+        if not isinstance(consent, str) or len(consent.strip()) < 5:
+            raise ValueError("Запишите согласие клиента: кто и когда согласовал работы")
+        audit(db, tid, actor, "Согласие на работы с приостановкой ПО", consent.strip()[:300])
+
+
+def auto_assist(tid, delay=0.0):
+    """EARS-14: предложения формируются сами — рекомендация исполнителя и черновик ответа, не дольше 60 с."""
+    time.sleep(delay)
+    with closing(connect()) as db:
+        for step in (recommend, suggest):
+            try:
+                step(db, tid)
+            except (ValueError, sqlite3.Error):
+                db.rollback()
+
+
+# ---------------------------------------------------------------- мониторинг ассистента (ИИ-10, ИИ-12, НФТ-13)
+def ai_report(db, moment=None):
+    moment = moment if moment is not None else now()
+    weeks = []
+    for w in range(4):
+        start, end = moment - (w + 1) * 7 * 86400, moment - w * 7 * 86400
+        row = {"from": start, "to": end}
+        for kind in ("A1", "A3", "A4"):
+            ds = [r[0] for r in db.execute("SELECT decision FROM proposals WHERE kind=? AND decided_at>=? AND decided_at<? AND decision IN "
+                                           "('Принять','Изменить','Отклонить')", (kind, start, end))]
+            row[kind] = {"decisions": len(ds), "accepted": round(sum(d != "Отклонить" for d in ds) / len(ds), 2) if ds else None,
+                         "as_is": round(sum(d == "Принять" for d in ds) / len(ds), 2) if ds else None}
+        a4 = db.execute("SELECT seconds, tokens FROM proposals WHERE kind='A4' AND created>=? AND created<? AND seconds IS NOT NULL",
+                        (start, end)).fetchall()
+        secs = sorted(r[0] for r in a4)
+        tickets = db.execute("SELECT count(DISTINCT ticket) FROM proposals WHERE kind='A4' AND created>=? AND created<?", (start, end)).fetchone()[0]
+        cost = sum(r[0] for r in a4) * float(setting(db, "ai.cost_per_hour")) / 3600
+        row["A4"].update({"drafts": len(a4), "median_s": secs[len(secs) // 2] if secs else None,
+                          "p95_s": secs[min(len(secs) - 1, int(len(secs) * 0.95))] if secs else None,
+                          "tokens": round(sum(r[1] or 0 for r in a4) / len(a4)) if a4 else None,
+                          "cost_per_ticket": round(cost / tickets, 3) if tickets else None})
+        row["types"] = dict(db.execute("SELECT COALESCE(type,'не указан'), count(*) FROM tickets WHERE registered>=? AND registered<? GROUP BY 1",
+                                       (start, end)).fetchall())
+        weeks.append(row)
+    return {"weeks": weeks, "settings": {k: setting(db, k) for k in AI_DEFAULTS}}
+
+
+def ai_watch(db, moment=None):
+    """ИИ-10: функция отключается, если доля принятых предложений ниже порога две недели подряд;
+    ИИ-12: черновики отключаются, если стоимость обработки заявки превышает бюджет."""
+    report = ai_report(db, moment)
+    changes = []
+    floor = int(setting(db, "ai.min_decisions"))
+    for kind in ("A1", "A3", "A4"):
+        last = [report["weeks"][i][kind] for i in (0, 1)]
+        low = float(setting(db, "ai.accept_min." + kind))
+        if setting(db, "ai." + kind) == "1" and all(w["decisions"] >= floor and w["accepted"] < low for w in last):
+            changes.append((kind, f"доля принятых предложений ниже {low:.2f} две недели подряд"))
+    cost = report["weeks"][0]["A4"]["cost_per_ticket"]
+    if setting(db, "ai.A4") == "1" and cost is not None and cost > float(setting(db, "ai.budget_per_ticket")):
+        changes.append(("A4", f"стоимость обработки заявки {cost:.3f} ₽ выше бюджета {setting(db, 'ai.budget_per_ticket')} ₽"))
+    for kind, why in changes:
+        with tx(db):
+            db.execute("INSERT OR REPLACE INTO settings VALUES(?, '0')", ("ai." + kind,))
+            notify(db, None, "email", HEAD, "Ассистент: функция отключена", f"{AI_NAMES[kind]} отключена: {why}. Заявки обрабатываются без неё (ИИ-08).")
+    return changes
 
 
 # ---------------------------------------------------------------- действия инженера и клиента
@@ -730,6 +932,7 @@ def sla_worker(stop, period=20):
         try:
             with closing(connect()) as db:
                 sla_tick(db)
+                ai_watch(db)
         except sqlite3.Error as exc:
             print("SLA:", exc, file=sys.stderr, flush=True)
 
@@ -776,7 +979,43 @@ def sla_view(t):
 def summary(t):
     return {"id": t["id"], "org": t["org"], "title": t["title"], "topic": t["topic"], "type": t["type"], "priority": t["priority"],
             "status": t["status"], "assignee": t["assignee"], "author_name": t["author_name"], "close_reason": t["close_reason"],
-            "closed": t["closed"], **sla_view(t)}
+            "closed": t["closed"], "ai_state": t["ai_state"], **sla_view(t)}
+
+
+def ai_settings():
+    with closing(connect()) as db:
+        return {k: setting(db, k) for k in AI_DEFAULTS}
+
+
+def save_ai_settings(db, data, actor):
+    """Администратор включает и выключает ассистента и функции А1–А4, меняет порог и бюджет (ИИ-08, ИИ-12, НФТ-12)."""
+    changed = []
+    with tx(db):
+        for key, value in data.items():
+            if key not in AI_DEFAULTS:
+                raise ValueError("Неизвестная настройка")
+            value = str(value)
+            if key in ("ai.enabled", "ai.A1", "ai.A2", "ai.A3", "ai.A4"):
+                ok = value in ("0", "1")
+            else:
+                try:
+                    ok = 0 <= float(value) <= (1 if "accept" in key or key == "ai.threshold" else 100000)
+                except ValueError:
+                    ok = False
+            if not ok:
+                raise ValueError("Недопустимое значение: " + key)
+            if setting(db, key) != value:
+                db.execute("INSERT OR REPLACE INTO settings VALUES(?,?)", (key, value))
+                changed.append(f"{key}={value}")
+        if changed:
+            notify(db, None, "email", HEAD, "Ассистент: настройки", f"{actor}: " + ", ".join(changed))
+    return changed
+
+
+def after_client(tid):
+    """Клиент ответил — заявка снова ждёт поддержку: черновик следующего ответа готовится сам (EARS-14)."""
+    if AUTO_ASSIST:
+        threading.Thread(target=auto_assist, args=(tid,), daemon=True).start()
 
 
 def full(db, tid, user, engineer):
@@ -913,7 +1152,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(401, {"message": "Нужен вход"})
             return self.send(200, {**public(user), "types": TYPES, "topics": TOPICS, "priorities": PRIORITIES,
                                    "articles": DATA["articles"], "sla": SLA, "model": MODEL, "classifier": classifier.info(),
-                                   "local": ACCOUNTS is None})
+                                   "local": ACCOUNTS is None, "staff": DATA.get("staff", []), "ai": ai_settings()})
         if user is None:
             return self.send(401, {"message": "Нужен вход"})
         query = {k: v[0] for k, v in parse_qs(url.query).items()}
@@ -932,7 +1171,7 @@ class Handler(BaseHTTPRequestHandler):
                     if engineer and query.get("view") != "client":
                         # А4 — черновик ждёт решения; А1 — только если тип ИИ расходится с указанным клиентом.
                         for tid_, kind in db.execute("SELECT p.ticket, p.kind FROM proposals p JOIN tickets t ON t.id=p.ticket WHERE p.decision IS NULL"
-                                                     " AND (p.kind='A4' OR (p.kind='A1' AND (t.type IS NULL OR t.type!=p.draft)))"):
+                                                     " AND (p.kind IN ('A3','A4') OR (p.kind='A1' AND (t.type IS NULL OR t.type!=p.draft)))"):
                             pending.setdefault(tid_, []).append(kind)
                     return self.send(200, [{**summary(r), "ai": sorted(pending.get(r["id"], [])), "last_role": r["last_role"],
                                             "mine": r["author"] == user["login"]} for r in rows])
@@ -950,6 +1189,8 @@ class Handler(BaseHTTPRequestHandler):
                     if channel in ("email", "slack"):
                         sql, args = sql + " WHERE channel=?", (channel,)
                     return self.send(200, [dict(n) for n in db.execute(sql + " ORDER BY at DESC, id DESC LIMIT 300", args)])
+                if url.path == "/api/ai" and (engineer or {"head", "admin"} & set(user["roles"])):
+                    return self.send(200, ai_report(db))
                 if url.path == "/api/reports" and ("head" in user["roles"] or engineer):
                     tz = zone("ORG-A")
                     start = datetime.combine(date.fromisoformat(query.get("from", "2026-01-01")), clock(0), tz).timestamp()
@@ -999,11 +1240,15 @@ class Handler(BaseHTTPRequestHandler):
                         tid = register(db, user["org"], user["login"], user["name"], fields["title"], fields["body"], fields["topic"], fields["type"], fields["priority"], "портал")
                     sla_tick(db)  # ASM-02: при нормативе ≤ 1 ч предупреждение уходит сразу.
                     return self.send(200, {"message": f"Заявка {tid} зарегистрирована", "id": tid})
+                if url.path == "/api/ai" and "admin" in user["roles"]:
+                    changed = save_ai_settings(db, data, user["name"])
+                    return self.send(200, {"message": "Настройки ассистента сохранены" if changed else "Изменений нет"})
                 parts = url.path.split("/")
                 if len(parts) == 5 and parts[1] == "api" and parts[2] == "tickets":
                     tid, action = parts[3], parts[4]
                     if action == "client" and client:
                         client_action(db, tid, data, user)
+                        after_client(tid)
                         return self.send(200, {"message": "Готово"})
                     if not engineer:
                         return self.send(403, {"message": "Нет доступа"})
@@ -1023,7 +1268,16 @@ class Handler(BaseHTTPRequestHandler):
                         return self.send(200, {"message": "Заявка закрыта"})
                     if action == "simulate":
                         text, source = simulate(db, tid, data.get("action"), user["name"])
+                        after_client(tid)
                         return self.send(200, {"message": f"Клиент ответил ({source})", "text": text})
+                    if action == "recommend":
+                        return self.send(200, {"message": recommend(db, tid)})
+                    if action == "remote":
+                        remote_consent(db, tid, data.get("consent"), user["name"])
+                        return self.send(200, {"message": "Согласие клиента записано"})
+                    if action == "assign":
+                        assign(db, tid, data, user["name"])
+                        return self.send(200, {"message": "Исполнитель записан" if data.get("action") != "Отклонить" else "Рекомендация отклонена"})
         except (ValueError, TypeError, KeyError) as exc:
             return self.send(400, {"message": str(exc)})
         return self.send(404, {"message": "Не найдено"})

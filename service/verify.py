@@ -12,6 +12,7 @@ import app
 import classifier
 
 app.DEMO_HISTORY = False  # основная проверка — на чистых данных; история проверяется отдельно в конце
+app.AUTO_ASSIST = False  # фоновые предложения проверяются отдельно, синхронным вызовом auto_assist
 
 with tempfile.TemporaryDirectory() as directory:
     app.DB = str(Path(directory) / "test.sqlite")
@@ -34,18 +35,93 @@ with tempfile.TemporaryDirectory() as directory:
 
     assert classifier.available(), "Нет ml/model.json"
     kinds = {r[0] for r in db.execute("SELECT kind FROM proposals WHERE ticket='ES-9101'")}
-    assert kinds == {"A1", "A2"}
+    assert "A1" in kinds and kinds <= {"A1", "A2"}  # А2 ниже порога уверенности не показывается (ИИ-08)
     guess = classifier.predict("После обновления приложение падает при запуске, ошибка доступа к базе данных")
     assert guess["type"]["label"] in app.TYPES and guess["priority"]["label"] in app.PRIORITIES
-    print("Классификатор: предложения А1 и А2 созданы при регистрации, пример:", guess["type"]["label"], guess["priority"]["label"])
+    print("Классификатор: предложения созданы при регистрации, пример:", guess["type"]["label"], guess["priority"]["label"])
     leak = app.priority_rules.estimate("Утечка данных пациентов", "Обнаружен несанкционированный доступ к медицинским данным больницы.", "Ошибка")
     ask = app.priority_rules.estimate("Интеграция с CRM", "Не могли бы вы предоставить подробную информацию об интеграции с CRM?", "Вопрос по функционалу")
     assert leak["label"] == "P1" and leak["reasons"] and ask["label"] == "P4", (leak, ask)
     with app.tx(db):
         p1 = app.register(db, "ORG-A", "client1", "Клиент Один", "Утечка данных пациентов", "Обнаружен несанкционированный доступ к медицинским данным.", "Подключение", "Ошибка", "P3", "портал", quiet=True)
-    a2 = db.execute("SELECT draft, source FROM proposals WHERE ticket=? AND kind='A2'", (p1,)).fetchone()
-    assert a2["draft"] == "P1" and "несанкционированный доступ" in a2["source"], dict(a2)
+    a2 = db.execute("SELECT draft, reason FROM proposals WHERE ticket=? AND kind='A2'", (p1,)).fetchone()
+    assert a2["draft"] == "P1" and "несанкционированный доступ" in a2["reason"], dict(a2)
     print("А2: правила приоритизации — P1 для утечки данных с обоснованием, P4 для запроса информации")
+    shown = app.read_tool("tickets.get", {"id": p1})
+    with app.tx(db):
+        pii = app.register(db, "ORG-A", "client1", "Клиент Один", "Не входит в систему", "Пишите на ivan@corp.ru или +7 912 345-67-89, сервер 10.0.0.15", "Вход", "Ошибка", "P3", "портал", quiet=True)
+    masked = app.read_tool("tickets.get", {"id": pii})["body"]
+    assert "@" not in masked and "345" not in masked and "10.0.0.15" not in masked and "[e-mail]" in masked, masked
+    a1 = db.execute("SELECT reason FROM proposals WHERE ticket=? AND kind='A1'", (pii,)).fetchone()
+    assert a1 and a1[0], "у А1 нет обоснования"
+    with app.tx(db):
+        ver = app.register(db, "ORG-A", "client1", "Клиент Один", "Версии", "Когда выйдет версия 5.3 с поддержкой выгрузки в XLSX?", "Обновление", "Вопрос по функционалу", "P4", "портал", quiet=True)
+    assert db.execute("SELECT draft FROM proposals WHERE ticket=? AND kind='A1'", (ver,)).fetchone()[0] == "Вопрос о версиях"
+    print("ИИ-09: e-mail, телефон и IP замаскированы до передачи в модель; ИИ-05: у А1 есть обоснование; ИИ-01: тип «Вопрос о версиях»")
+
+    with app.tx(db):
+        db.execute("INSERT OR REPLACE INTO settings VALUES('ai.threshold','0.99')")
+        low = app.register(db, "ORG-A", "client1", "Клиент Один", "Порог", "Медленно открывается отчёт за месяц", "Производительность", "Ошибка", "P3", "портал", quiet=True)
+        db.execute("DELETE FROM settings")
+    assert not db.execute("SELECT 1 FROM proposals WHERE ticket=? AND kind IN ('A1','A2')", (low,)).fetchone()
+    assert "ниже порога" in db.execute("SELECT detail FROM audit WHERE ticket=? AND event='Предложение не показано'", (low,)).fetchone()[0]
+    app.save_ai_settings(db, {"ai.A4": "0"}, "Администратор")
+    try:
+        app.suggest(db, low)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("Черновик при выключенной функции А4")
+    app.save_ai_settings(db, {"ai.A4": "1"}, "Администратор")
+    print("ИИ-08: предложения ниже порога не показываются, выключатель А4 работает")
+
+    leak_ticket = p1  # P3 у клиента, категория «Подключение»
+    db.execute("UPDATE tickets SET priority='P1' WHERE id=?", (leak_ticket,)); db.commit()
+    msg = app.recommend(db, leak_ticket)
+    rec = db.execute("SELECT draft, reason FROM proposals WHERE ticket=? AND kind='A3'", (leak_ticket,)).fetchone()
+    staff = {x["name"]: x for x in app.DATA["staff"]}
+    assert rec and "Подключение" in staff[rec[0]]["topics"] and staff[rec[0]]["level"] == "L3" and "загрузка" in rec[1], (msg, rec)
+    for topic in app.TOPICS:  # ИИ-03: 0 рекомендаций инженера без нужной компетенции
+        for lvl in ("L1", "L2", "L3"):
+            for c in app.read_tool("staff.get_candidates", {"topic": topic, "level": lvl}):
+                assert topic in staff[c["name"]]["topics"] and int(staff[c["name"]]["level"][1]) >= int(lvl[1])
+    pid = db.execute("SELECT id FROM proposals WHERE ticket=? AND kind='A3'", (leak_ticket,)).fetchone()[0]
+    app.assign(db, leak_ticket, {"action": "Принять", "proposal": pid}, "Руководитель поддержки")
+    assert app.ticket_row(db, leak_ticket)["assignee"] == rec[0]
+    print("ИИ-03: А3 —", rec[0], "(компетенция и уровень L3 для P1), назначение руководителем; кандидатов без компетенции нет")
+    def fails(call):
+        try:
+            call()
+        except ValueError:
+            return True
+        return False
+    assert fails(lambda: app.assign(db, leak_ticket, {"action": "Вручную", "value": "Д. Ким"}, "Руководитель поддержки"))  # без причины
+    app.assign(db, leak_ticket, {"action": "Вручную", "value": "Д. Ким", "reason": "нет свободных, история с клиентом"}, "Руководитель поддержки")
+    last = db.execute("SELECT event, detail FROM audit WHERE ticket=? ORDER BY rowid DESC", (leak_ticket,)).fetchone()
+    assert last[0] == "Назначение: Вручную" and "→ Д. Ким" in last[1] and "причина" in last[1], tuple(last)
+    assert fails(lambda: app.assign(db, leak_ticket, {"action": "Эскалация", "value": "Н. Зайцева", "reason": "сложный случай"}, "Д. Ким"))  # L1 → L1
+    app.assign(db, leak_ticket, {"action": "Эскалация", "value": "П. Фролов", "reason": "нужна диагностика уровня L3"}, "Д. Ким")
+    assert app.ticket_row(db, leak_ticket)["assignee"] == "П. Фролов"
+    assert db.execute("SELECT count(*) FROM notifications WHERE ticket=? AND kind='Эскалация'", (leak_ticket,)).fetchone()[0] == 2
+    print("EARS-08: ручное назначение только с причиной, в журнале «с кого на кого»; EARS-09: эскалация только на уровень выше, с уведомлением")
+    assert fails(lambda: app.remote_consent(db, "ES-9201", "Согласовано", "Инженер Демо"))  # ORG-B без расширенной поддержки
+    assert fails(lambda: app.remote_consent(db, leak_ticket, "", "Инженер Демо"))
+    app.remote_consent(db, leak_ticket, "Согласовано И. Петровым по телефону 08.12 в 10:20", "Инженер Демо")
+    print("EARS-13: расширенная поддержка только у ORG-A, работы с приостановкой ПО — после записи согласия клиента")
+
+    with app.tx(db):
+        auto = app.register(db, "ORG-A", "client1", "Клиент Один", "Ошибка входа", "После обновления портал не пускает, пишет «Неверный пароль».", "Вход", "Ошибка", "P2", "портал", quiet=True)
+    start = time.monotonic()
+    app.auto_assist(auto)
+    kinds = {r[0] for r in db.execute("SELECT kind FROM proposals WHERE ticket=?", (auto,))}
+    assert {"A1", "A3", "A4"} <= kinds and time.monotonic() - start < 60, kinds  # А2 — если уверенность не ниже порога
+    reason = db.execute("SELECT reason FROM proposals WHERE ticket=? AND kind='A4'", (auto,)).fetchone()[0]
+    print("EARS-14: при регистрации предложения с обоснованием за", round(time.monotonic() - start, 1), "с; А4:", reason[:60])
+    with patch.object(app.LOCAL, "open", side_effect=OSError):
+        db.execute("UPDATE proposals SET decision='Устарело' WHERE ticket=? AND kind='A4'", (auto,)); db.commit()
+        app.suggest(db, auto)
+    assert app.ticket_row(db, auto)["ai_state"].startswith("Ассистент недоступен")
+    print("EARS-15: при отказе модели заявка помечена «Ассистент недоступен»")
 
     for n in range(20):
         try:
@@ -177,4 +253,20 @@ with tempfile.TemporaryDirectory() as directory:
         raise AssertionError("Имитация оценки до ответа инженера")
     assert db.execute("SELECT event FROM audit WHERE ticket=? ORDER BY rowid DESC", (closable[0],)).fetchone()[0] == "Имитация клиента"
     print("Имитация клиента: ответ без модели — по шаблону, статус Waiting for support, запись в журнале")
+    db.close()
+
+with tempfile.TemporaryDirectory() as directory:  # ИИ-10, ИИ-12: мониторинг и автоматическое отключение
+    app.DB, app.DEMO_HISTORY = str(Path(directory) / "watch.sqlite"), True
+    app.init()
+    db = app.connect()
+    report = app.ai_report(db)
+    assert report["weeks"][0]["A4"]["decisions"] or report["weeks"][1]["A4"]["decisions"]
+    assert not app.ai_watch(db), "Функции отключены без причины"
+    with app.tx(db):
+        db.execute("UPDATE proposals SET decision='Отклонить', decided_at=? WHERE kind='A1' AND id IN (SELECT id FROM proposals WHERE kind='A1' LIMIT 40)", (time.time() - 3 * 86400,))
+        db.execute("UPDATE proposals SET decision='Отклонить', decided_at=? WHERE kind='A1' AND id IN (SELECT id FROM proposals WHERE kind='A1' AND decision IS NULL LIMIT 40)", (time.time() - 10 * 86400,))
+        db.execute("UPDATE proposals SET seconds=600 WHERE kind='A4' AND seconds IS NOT NULL")
+    changed = dict(app.ai_watch(db))
+    assert "A1" in changed and "A4" in changed and app.setting(db, "ai.A1") == "0" and app.setting(db, "ai.A4") == "0", changed
+    print("ИИ-10, ИИ-12: при низкой доле принятых предложений две недели и при превышении бюджета функции отключаются, руководителю письмо")
     db.close()

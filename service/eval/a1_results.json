@@ -1,0 +1,11 @@
+{
+ "classifier_test": {
+  "tickets": 1321,
+  "accuracy": 0.978,
+  "macro_f1": 0.955
+ },
+ "stand_accuracy_with_rule": 0.988,
+ "versions_found": "20 из 20",
+ "versions_false": 0,
+ "meets_II01": true
+}

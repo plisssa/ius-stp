@@ -209,3 +209,9 @@ textarea.from-ai{border:1.5px dashed var(--ai-line);background:#fbf8ff}
 .log li.log-client{border-left-color:var(--client-line)}
 button.new-chip{cursor:pointer}
 @media (max-width:1100px){.product{display:none}}
+.why{font-size:13px}
+.ai-chip.off{color:var(--red);background:var(--red-bg);border-color:#efb7b1}
+.grid-num{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin:12px 0}
+.grid-num input.num{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+.assign{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
+.assign input,.assign select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
