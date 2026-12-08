@@ -113,6 +113,7 @@ const VIEWS = [
   {hash: '#/portal', title: 'Портал клиента', role: 'client', render: portal, tip: 'Так сервис видит клиент: создать обращение, следить за статусом, ответить инженеру.'},
   {hash: '#/queue', title: 'Рабочее место инженера', role: 'engineer', render: queue, tip: 'Очередь заявок всех клиентов, предложения ИИ-ассистента и ответы клиенту.'},
   {hash: '#/reports', title: 'Отчёты и KPI', role: 'head', alt: 'engineer', render: reportsView, tip: 'Отчёты из кейса (ФТ-27…29), показатели SLA и качество ИИ-ассистента.'},
+  {hash: '#/ai', title: 'ИИ-ассистент', role: 'admin', alt: 'head', render: aiView, tip: 'Выключатели ассистента и функций А1–А4, порог уверенности, бюджет и еженедельный мониторинг качества (ИИ-08, ИИ-10, ИИ-12).'},
   {hash: '#/notifications', title: 'Уведомления', role: 'engineer', render: notificationsView, tip: 'Письма и сообщения Slack, которые система отправила по правилам кейса.'},
 ];
 
@@ -336,7 +337,9 @@ async function queue(selected) {
         h('strong', {}, t.title),
         h('div', {class: 'row spread'}, h('span', {class: 'row'}, statusPill(t.status), h('small', {}, t.assignee || 'Unassigned')),
           h('span', {class: 'row'}, t.status === 'Waiting for support' && t.answered && t.last_role === 'client' ? h('span', {class: 'new-chip', tip: 'Клиент ответил или оценил решение — ход за инженером'}, 'клиент ответил') : null,
-            t.ai.includes('A4') ? h('span', {class: 'ai-chip', tip: 'Черновик первого ответа от ИИ ждёт вашего решения'}, 'ИИ: черновик') : null,
+            t.ai_state && t.status === 'Waiting for support' ? h('span', {class: 'ai-chip off', tip: t.ai_state}, 'Ассистент недоступен') : null,
+            t.ai.includes('A3') ? h('span', {class: 'ai-chip', tip: 'Рекомендация исполнителя ждёт решения'}, 'ИИ: исполнитель') : null,
+            t.ai.includes('A4') ? h('span', {class: 'ai-chip', tip: 'Черновик ответа от ИИ ждёт вашего решения'}, 'ИИ: черновик') : null,
             t.ai.includes('A1') ? h('span', {class: 'ai-chip', tip: 'ИИ считает, что тип обращения отличается от указанного клиентом — проверьте'}, 'ИИ: другой тип') : null)));
     }) : [h('p', {class: 'blank'}, 'Нет заявок по этим условиям')]));
   };
@@ -377,6 +380,9 @@ async function engineerTicket(id, box, quiet) {
   const a2 = t.proposals.find(p => p.kind === 'A2');
   const a4 = t.proposals.find(p => p.kind === 'A4' && !p.decision);
   const a4done = t.proposals.find(p => p.kind === 'A4' && p.decision && p.decision !== 'Устарело');
+  const a3 = t.proposals.find(p => p.kind === 'A3');
+  const on = f => S.ai['ai.enabled'] === '1' && S.ai['ai.' + f] === '1';
+  const because = p => p && p.reason ? h('p', {class: 'muted why'}, h('b', {}, 'Обоснование: '), p.reason) : null;
 
   // --- 2. Предложения ИИ
   const DONE = {'Принять': 'принято', 'Изменить': 'изменено', 'Отклонить': 'отклонено'};
@@ -388,7 +394,8 @@ async function engineerTicket(id, box, quiet) {
     ai.push(h('div', {class: 'proposal'},
       h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А1 — тип обращения (ИИ-01)'}, 'А1'), h('b', {}, 'Тип обращения'), a1.decision ? decided(a1) : waiting()),
       h('p', {class: 'prop-value'}, a1.draft, t.type ? h('small', {}, t.type === a1.draft ? ' — совпадает с типом, который указал клиент' : ` — клиент указал «${t.type}»`) : null),
-      h('div', {class: 'row spread'}, meter(a1.confidence), h('small', {tip: 'Модель: TF-IDF и логистическая регрессия, обучена на 5282 обращениях'}, 'классификатор')),
+      because(a1),
+      h('div', {class: 'row spread'}, meter(a1.confidence), h('small', {tip: a1.source === 'правило типов' ? 'Тип «Вопрос о версиях» определяется правилом: в обучающем наборе его нет' : 'Модель: TF-IDF и логистическая регрессия, обучена на 5282 обращениях'}, a1.source === 'правило типов' ? 'правило' : 'классификатор')),
       a1.decision ? null : h('div', {class: 'row'},
         h('button', {onclick: run('type', () => ({action: 'Принять', proposal: a1.id})), tip: 'Записать тип в заявку'}, 'Принять'),
         typeSel, h('button', {onclick: run('type', () => ({action: 'Изменить', proposal: a1.id, value: typeSel.value})), tip: 'Записать выбранный в списке тип'}, 'Изменить'))));
@@ -396,20 +403,34 @@ async function engineerTicket(id, box, quiet) {
   if (a2) {
     const rank = p => S.priorities.indexOf(p);
     const differs = a2.draft !== t.priority && a2.confidence >= 0.6;
-    const why = (a2.source || '').split(': ').slice(1).join(': ');
     ai.push(h('div', {class: 'proposal'},
       h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А2 — проверка соответствия приоритета описанию (ИИ-02): правила приоритизации P1–P4 и классификатор оценивают приоритет по тексту; при расхождении с указанным и уверенности ≥ 0,6 — флаг и обоснование'}, 'А2'), h('b', {}, 'Приоритет по описанию'), h('span', {class: 'state info-state', tip: 'Это подсказка: приоритет меняется только после обоснования клиента (BR-14)'}, 'подсказка')),
       h('p', {class: 'prop-value'}, `${a2.draft}`, h('small', {}, ` — указан ${t.priority}`)),
-      why ? h('p', {class: 'muted'}, 'Обоснование: ' + why) : null,
+      because(a2),
       differs ? h('p', {class: 'flag'}, rank(a2.draft) > rank(t.priority) ? 'Описание похоже на менее срочное обращение. Можно запросить у клиента обоснование приоритета.' : 'Описание похоже на более срочное обращение. Проверьте, не занижен ли приоритет.') : null,
       meter(a2.confidence)));
   }
-  if (t.status === 'Waiting for support') {
+  if (a3 || (on('A3') && !t.assignee && t.status !== 'Closed')) {
+    const staffSel = h('select', {'aria-label': 'Исполнитель'}, S.staff.map(x => h('option', {value: x.name, selected: a3 && x.name === a3.draft}, `${x.name} · ${x.level}`)));
+    ai.push(h('div', {class: 'proposal'},
+      h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А3 — рекомендация исполнителя (ИИ-03): фильтр компетенции и уровня, затем загрузка и опыт с организацией'}, 'А3'), h('b', {}, 'Исполнитель'), a3 ? (a3.decision ? decided(a3) : waiting()) : null),
+      a3 ? [h('p', {class: 'prop-value'}, a3.draft), because(a3), meter(a3.confidence),
+        a3.decision ? null : h('div', {class: 'row'},
+          h('button', {onclick: run('assign', () => ({action: 'Принять', proposal: a3.id})), tip: 'Назначить рекомендованного инженера (BR-06)'}, 'Назначить'),
+          staffSel, h('button', {onclick: run('assign', () => ({action: 'Изменить', proposal: a3.id, value: staffSel.value, reason: prompt('Причина назначения другого инженера') || ''})), tip: 'Назначить выбранного в списке; причина обязательна (EARS-08)'}, 'Изменить'),
+          h('button', {class: 'danger', onclick: run('assign', () => ({action: 'Отклонить', proposal: a3.id})), tip: 'Рекомендация не подходит — исполнителем станет первый ответивший инженер (BR-05)'}, 'Отклонить'))]
+        : h('div', {class: 'stack-s'}, h('p', {}, 'Ассистент подберёт инженера с нужной компетенцией и уровнем, с учётом загрузки и опыта работы с организацией.'),
+          h('button', {class: 'ai-btn', onclick: run('recommend', () => ({}), ''), tip: 'Контроллер вызовет инструменты MCP-STAFF и запишет рекомендацию; назначение — решение человека'}, 'Подобрать исполнителя'))));
+  }
+  if (t.status === 'Waiting for support' && !on('A4')) {
+    ai.push(h('div', {class: 'proposal'}, h('div', {class: 'prop-head'}, h('span', {class: 'code'}, 'А4'), h('b', {}, 'Черновик ответа'), h('span', {class: 'state info-state'}, 'отключён администратором')), h('p', {class: 'muted'}, 'Ответьте клиенту вручную — сроки и уведомления работают как обычно.')));
+  } else if (t.status === 'Waiting for support') {
     const next = !!t.answered;
     ai.push(h('div', {class: 'proposal'},
       h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'А4 — черновик ответа инженера (ИИ-04)'}, 'А4'), h('b', {}, next ? 'Черновик следующего ответа' : 'Черновик первого ответа'), a4 ? waiting() : null),
       a4 ? h('div', {class: 'stack-s'},
         h('p', {}, next ? 'Черновик вставлен в поле ответа ниже. Проверьте, подходит ли решение к тому, что написал клиент.' : 'Черновик вставлен в поле «Ваш ответ клиенту» ниже. Проверьте, подходит ли вопрос к проблеме клиента.'),
+        because(a4),
         h('div', {class: 'row spread'}, meter(a4.confidence), h('small', {tip: article ? article.text : ''}, 'источник: ' + a4.source)))
         : h('div', {class: 'stack-s'},
           h('p', {}, next ? 'Клиент ответил. Языковая модель предложит типовое решение из статьи базы знаний или ручную диагностику.' : 'Языковая модель выберет диагностический вопрос из статьи базы знаний или предложит ручную диагностику.'),
@@ -417,10 +438,13 @@ async function engineerTicket(id, box, quiet) {
   } else if (a4done) {
     ai.push(h('div', {class: 'proposal'}, h('div', {class: 'prop-head'}, h('span', {class: 'code'}, 'А4'), h('b', {}, 'Черновик первого ответа'), decided(a4done))));
   }
-  const aiPanel = ai.length ? h('section', {class: 'card ai-panel'},
+  const aiOff = S.ai['ai.enabled'] !== '1';
+  const aiPanel = ai.length || aiOff || t.ai_state ? h('section', {class: 'card ai-panel'},
     h('div', {class: 'row'}, h('span', {class: 'ai-badge'}, 'ИИ'), h('span', {class: 'muted'}, 'Ассистент только предлагает — ничего не применяется без вашего решения'),
-      info('Тип записывается после «Принять» или «Изменить», ответ уходит клиенту только после вашей отправки. Вызовы инструментов ассистента и ваши решения видны в журнале заявки.')),
-    ...ai) : null;
+      info('Тип записывается после «Принять» или «Изменить», исполнитель — после «Назначить», ответ уходит клиенту только после вашей отправки. Предложения с уверенностью ниже порога не показываются. Вызовы инструментов и решения видны в журнале заявки.')),
+    aiOff ? h('p', {class: 'flag'}, 'Ассистент отключён администратором. Заявка обрабатывается по процессу кейса без предложений ИИ.') : null,
+    t.ai_state ? h('p', {class: 'flag'}, t.ai_state + '. Ответьте вручную или повторите запрос; срок SLA не меняется.') : null,
+    ...(aiOff ? [] : ai)) : null;
 
   // --- 3. Ваш ответ клиенту
   let composer = null;
@@ -483,6 +507,28 @@ async function engineerTicket(id, box, quiet) {
     row('Организация', t.org, 'Организация-клиент и её договор SLA'),
     row('Автор', t.author_name, null),
     row('Зарегистрирована', fmt(t.registered), null)));
+  if ((has('head') || has('engineer')) && t.status !== 'Closed') {  // BR-06, EARS-08: назначение с причиной; BR-15, EARS-09: эскалация
+    const lvl = n => { const x = S.staff.find(p => p.name === n); return x ? +x.level[1] : 1; };
+    const opt = list => list.map(x => h('option', {value: x.name, selected: x.name === t.assignee}, `${x.name} · ${x.level} · ${x.topics.join(', ')}`));
+    const who = h('select', {'aria-label': 'Назначить исполнителя'}, opt(S.staff));
+    const why = h('input', {placeholder: 'Причина: например, нет свободных, история с клиентом', 'aria-label': 'Причина назначения'});
+    params.append(h('div', {class: 'stack-s assign'}, h('small', {}, 'Назначить или сменить исполнителя'), who, why,
+      h('button', {onclick: run('assign', () => ({action: 'Вручную', value: who.value, reason: why.value})), tip: 'Ручное назначение (BR-06, EARS-08): в журнале — кто, когда, с кого на кого и причина'}, 'Назначить')));
+    const higher = S.staff.filter(x => +x.level[1] > lvl(t.assignee));
+    if (t.assignee && higher.length) {
+      const up = h('select', {'aria-label': 'Эскалировать на'}, opt(higher));
+      const upWhy = h('input', {placeholder: 'Причина эскалации', 'aria-label': 'Причина эскалации'});
+      params.append(h('div', {class: 'stack-s assign'}, h('small', {}, 'Эскалация на инженера более высокого уровня (BR-15)'), up, upWhy,
+        h('button', {onclick: run('assign', () => ({action: 'Эскалация', value: up.value, reason: upWhy.value})), tip: 'В списке только инженеры уровнем выше текущего исполнителя (EARS-09)'}, 'Эскалировать')));
+    }
+  }
+  const ext = S.sla[t.org] && S.sla[t.org].extended;
+  const extended = ext && t.status !== 'Closed' ? (() => {  // BR-17, EARS-13: расширенная поддержка
+    const consent = h('textarea', {placeholder: 'Кто и когда из клиента согласовал работы с приостановкой ПО', 'aria-label': 'Согласие клиента'});
+    return section('Расширенная поддержка', 'У организации расширенная поддержка: инженер может сам собрать диагностику на серверах клиента. Работы с временной приостановкой ПО — только после записи согласия клиента (BR-17).',
+      h('p', {}, ext.access), consent,
+      h('button', {onclick: run('remote', () => ({consent: consent.value})), tip: 'Без записанного согласия работы с приостановкой ПО не допускаются'}, 'Записать согласие клиента'));
+  })() : null;
   const kb = article ? section('База знаний · ' + article.id, 'Утверждённая статья по категории заявки. Из неё ИИ берёт диагностический вопрос.', h('p', {}, article.text)) : null;
   const clientEvent = e => /^(Ответ клиента|Оценка клиента|Возобновление)/.test(e.event);
   const actorClass = a => a === 'harness' || a === 'ассистент' ? 'ai' : a === 'портал' || a === 'контроль SLA' ? 'system' : 'engineer';
@@ -503,7 +549,7 @@ async function engineerTicket(id, box, quiet) {
         clientMessage(t), thread(t.messages, true),
         aiPanel ? h('div', {class: 'zone'}, h('span', {class: 'zone-num ai'}, '2'), h('h2', {class: 'zone-title'}, 'Предложения ИИ')) : null, aiPanel,
         composer ? h('div', {class: 'zone'}, h('span', {class: 'zone-num'}, aiPanel ? '3' : '2'), h('h2', {class: 'zone-title'}, t.answered ? 'Ваш ответ клиенту' : 'Ваш первый ответ клиенту')) : null, composer, demo),
-      h('div', {class: 'stack'}, slaCard, params, kb, log)));
+      h('div', {class: 'stack'}, slaCard, params, extended, kb, log)));
 }
 
 // ---------------------------------------------------------------- отчёты
@@ -578,10 +624,49 @@ async function notificationsView() {
     const rows = all.filter(n => !who.value || (who.value === 'client') === FOR_CLIENT.includes(n.kind));
     list.replaceChildren(...(rows.length ? rows.map(n => h('div', {class: 'note' + (FOR_CLIENT.includes(n.kind) ? ' to-client' : '')},
       h('span', {class: 'chan ' + n.channel, tip: n.channel === 'email' ? 'Корпоративная почта: отдельное письмо с деталями' : 'Канал #support в корпоративном Slack'}, n.channel === 'email' ? 'Письмо' : 'Slack'),
-      h('div', {}, h('div', {class: 'row spread'}, h('b', {tip: KIND_TIP[n.kind] || ''}, n.kind + ' · ', h('a', {href: '#/queue/' + n.ticket}, n.ticket)), h('small', {}, fmt(n.at))),
+      h('div', {}, h('div', {class: 'row spread'}, h('b', {tip: KIND_TIP[n.kind] || ''}, n.kind + ' · ', (n.ticket ? h('a', {href: '#/queue/' + n.ticket}, n.ticket) : 'ассистент')), h('small', {}, fmt(n.at))),
         h('small', {}, (FOR_CLIENT.includes(n.kind) ? 'Клиенту: ' : 'Кому: ') + n.recipients), h('p', {}, n.text)))) : [h('p', {class: 'blank'}, 'Уведомлений пока нет. Они появятся, когда клиент создаст заявку или подойдёт срок.')]));
   };
   chan.addEventListener('change', load); who.addEventListener('change', load);
   await load();
   timer = setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 20000);
+}
+
+// ---------------------------------------------------------------- ИИ-ассистент: выключатели и мониторинг
+async function aiView() {
+  const box = h('div', {class: 'stack'});
+  $('view').replaceChildren(pageHead('ИИ-ассистент', 'Выключатели ассистента и функций, порог уверенности и бюджет (меняет администратор), мониторинг по неделям: доля принятых предложений, задержка и стоимость черновика, распределение типов.'), box);
+  const r = await api('/api/ai');
+  const set = r.settings, admin = has('admin'), inputs = {};
+  const sw = (key, label, tip) => { const b = h('input', {type: 'checkbox', checked: set[key] === '1', disabled: !admin}); inputs[key] = () => b.checked ? '1' : '0'; return h('label', {class: 'check', tip}, b, label); };
+  const num = (key, label, tip) => { const i = h('input', {type: 'number', step: 'any', min: 0, value: set[key], disabled: !admin, class: 'num'}); inputs[key] = () => i.value; return h('label', {class: 'field', tip}, h('span', {class: 'label'}, label), i); };
+  const save = h('button', {class: 'primary', disabled: !admin, onclick: async () => {
+    const body = {}; for (const [k, f] of Object.entries(inputs)) if (f() !== set[k]) body[k] = f();
+    try { toast((await api('/api/ai', body)).message); S = await api('/api/session'); aiView(); } catch (x) { toast(x.message); }
+  }}, 'Сохранить');
+  const pct = v => v == null ? '—' : Math.round(v * 100) + ' %';
+  const num2 = v => v == null ? '—' : String(v).replace('.', ',');
+  const period = w => fmt(w.from, {hour: undefined, minute: undefined}) + ' – ' + fmt(w.to, {hour: undefined, minute: undefined});
+  box.replaceChildren(
+    section('Управление', 'ИИ-08: администратор выключает ассистента целиком или отдельные функции; заявки при этом обрабатываются по процессу кейса. ИИ-10, ИИ-12: функция отключается сама, если доля принятых предложений ниже порога две недели подряд или стоимость обработки заявки выше бюджета.',
+      h('div', {class: 'row'}, sw('ai.enabled', 'Ассистент включён', 'Выключатель ассистента целиком'),
+        sw('ai.A1', 'А1 · тип', 'Тип обращения'), sw('ai.A2', 'А2 · приоритет', 'Несоответствие приоритета'),
+        sw('ai.A3', 'А3 · исполнитель', 'Рекомендация исполнителя'), sw('ai.A4', 'А4 · черновик', 'Черновик ответа')),
+      h('div', {class: 'grid-num'},
+        num('ai.threshold', 'Порог уверенности', 'Предложения с уверенностью ниже порога не показываются (ИИ-08)'),
+        num('ai.accept_min.A1', 'Мин. доля принятых А1', 'ИИ-10'), num('ai.accept_min.A3', 'Мин. доля принятых А3', 'ИИ-10'),
+        num('ai.accept_min.A4', 'Мин. доля принятых А4', 'ИИ-04, ИИ-10'), num('ai.min_decisions', 'Мин. решений в неделю', 'Меньше решений — неделя не учитывается'),
+        num('ai.cost_per_hour', 'Стоимость сервера модели, ₽/ч', 'Для расчёта стоимости черновика (ИИ-12)'), num('ai.budget_per_ticket', 'Бюджет на заявку, ₽', 'ИИ-12')),
+      admin ? save : h('small', {}, 'Изменять настройки может администратор.')),
+    section('Мониторинг по неделям', 'ИИ-10: доля принятых предложений (принято без правок или с правками) по функциям, задержка и стоимость черновика, типы обращений для контроля дрейфа.',
+      h('table', {}, h('tr', {}, ['Неделя', 'А1 · принято', 'А3 · принято', 'А4 · принято / без правок', 'А4 · время, медиана / 95 %', 'Токенов', '₽ на заявку', 'Типы обращений'].map(x => h('th', {}, x))),
+        r.weeks.map(w => h('tr', {},
+          h('td', {}, period(w)),
+          h('td', {}, `${pct(w.A1.accepted)} (${w.A1.decisions})`),
+          h('td', {}, `${pct(w.A3.accepted)} (${w.A3.decisions})`),
+          h('td', {}, `${pct(w.A4.accepted)} / ${pct(w.A4.as_is)} (${w.A4.decisions})`),
+          h('td', {}, `${num2(w.A4.median_s)} / ${num2(w.A4.p95_s)} с`),
+          h('td', {}, w.A4.tokens ?? '—'),
+          h('td', {}, num2(w.A4.cost_per_ticket)),
+          h('td', {}, Object.entries(w.types).map(([k, v]) => `${k}: ${v}`).join('; ') || '—'))))));
 }
