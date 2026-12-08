@@ -16,7 +16,7 @@ with tempfile.TemporaryDirectory() as directory, ThreadingHTTPServer(("127.0.0.1
     app.DB = str(Path(directory) / "team.sqlite")
     app.ACCOUNTS = app.load_accounts(USERS)
     app.ORIGIN = f"http://127.0.0.1:{server.server_port}"
-    app.DEMO_HISTORY = False
+    app.DEMO_HISTORY, app.AUTO_ASSIST = False, False
     app.init()
     threading.Thread(target=server.serve_forever, daemon=True).start()
     cookies = {}

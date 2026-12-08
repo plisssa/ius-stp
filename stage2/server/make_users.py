@@ -11,7 +11,7 @@ import secrets
 import sys
 from pathlib import Path
 
-ROLES = ["client", "engineer", "head"]
+ROLES = ["client", "engineer", "head", "admin"]
 PEOPLE = {
     "elizaveta": "Е. Пузырёва",
     "maria": "М. Корнева",

@@ -66,3 +66,21 @@ def _head(name, x):
 def predict(text):
     x = features(text)
     return {"type": _head("type", x), "priority": _head("priority", x)}
+
+
+_terms = None
+STOP = set("и в во на с со к ко по о об от до за из у при после для что это как мы вы я он она они наш наши ваш ваши мой моя мне нам вам не но или а же ли бы был была были быть есть так также уже ещё еще очень может могут можно этот эта эти тот та те все всё весь вся который которая которые".split())
+
+
+def explain(text, name, label, k=3):
+    """Обоснование (ИИ-05): слова и пары слов текста, сильнее всего поддержавшие выбранный класс."""
+    global _terms
+    m = _load()
+    if _terms is None:
+        _terms = {j: term for term, j in m["vectorizer"]["vocab"].items()}
+    head = m["heads"][name]
+    w = head["coef"][head["labels"].index(label)]
+    x = features(text)
+    ranked = sorted(((w[j] * v, j) for j, v in x.items() if w[j] > 0), reverse=True)
+    words = [_terms[j] for _, j in ranked if not all(t in STOP or len(t) < 4 for t in _terms[j].split())]
+    return words[:k]

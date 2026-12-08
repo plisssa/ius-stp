@@ -76,18 +76,18 @@ BR-14, BR-22 и BR-23 покрыты функциональными требов
 
 ## 5.4. Модули кода учебного сервиса (этап 2, задача T085)
 
-Реализация выполнена на этапе 2 в папке `stage2/` (описание — `stage2/README.md`, схема модулей — `stage2/modules.png`). Эскалация и рекомендация исполнителя (C-DESK для EARS-08, EARS-09, EARS-13, MCP-STAFF) остаются в архитектуре и макете.
+Реализация выполнена на этапе 2 в папке `stage2/` (описание — `stage2/README.md`, схема модулей — `stage2/modules.png`). Все 15 требований EARS реализованы в сервисе, включая назначение и эскалацию (EARS-08, EARS-09), расширенную поддержку (EARS-13) и рекомендацию исполнителя через MCP-STAFF.
 
 | Компонент | Модуль и функции | Проверка |
 |---|---|---|
 | C-PORTAL | `web/app.js` (портал клиента); `app.py`: `register`, `client_action` | verify_team.py, verify.py |
-| C-DESK | `web/app.js` (очередь, карточка заявки, решения); `app.py`: `decide`, `set_type`, `reply`, `close` | verify.py, verify_team.py |
+| C-DESK | `web/app.js` (очередь, карточка заявки, решения, раздел «ИИ-ассистент»); `app.py`: `decide`, `set_type`, `reply`, `close`, `assign` (назначение и эскалация), `remote_consent`, `save_ai_settings` | verify.py, verify_team.py |
 | C-TICKET | `app.py`: `register`, `next_number`, `engineer_answer`, `close`, `client_action` | verify.py |
 | C-SLA | `app.py`: `deadline`, `working_days_between`, `sla_tick`, `sla_worker`; `sla.json` | verify.py |
 | C-NOTIFY | `app.py`: `notify`, `notify_engineers_email` (журнал писем и Slack) | verify.py, verify_team.py |
 | C-BUS | `app.py`: `tx` — уведомление записывается в той же транзакции, что и изменение заявки | verify_shared.py |
-| C-REF | `sla.json`, `data.json` (статьи базы знаний) | verify.py |
+| C-REF | `sla.json` (договоры SLA, расширенная поддержка), `data.json` (статьи базы знаний, справочник инженеров) | verify.py |
 | C-REPORT | `app.py`: `reports` | verify.py, verify_team.py |
 | C-AUDIT | `app.py`: `audit`; таблица `audit` | verify.py |
-| C-AGENT | `app.py`: `suggest`, `invoke`, `read_tool`, `classify`; `classifier.py`, `ml/model.json` | verify.py, verify_shared.py, eval/eval_a4.py |
-| MCP-TICKETS, MCP-KB | `mcp_stdio.py`, `read-only.sb`, `server/mcp_service.py`; манифест `tools.json` | verify.py, verify_shared.py |
+| C-AGENT | `app.py`: `classify`, `suggest`, `recommend`, `auto_assist`, `invoke`, `read_tool`, `ai_report`, `ai_watch`; `classifier.py`, `priority.py`, `ml/model.json` | verify.py, verify_shared.py, eval/eval_a1.py, eval/eval_a2.py, eval/eval_a4.py |
+| MCP-TICKETS, MCP-KB, MCP-STAFF | `mcp_stdio.py` (tickets.get, tickets.search_similar, kb.search, staff.get_candidates, staff.get_history_with_org; маскирование данных), `read-only.sb`, `server/mcp_service.py`; манифест `tools.json` | verify.py, verify_shared.py |

@@ -52,7 +52,7 @@ def check():
         probe.close()
         users = {name: {"password": secrets.token_urlsafe(16), "name": name.capitalize(), "roles": ["client", "engineer", "head"]} for name in ("elizaveta", "maria", "vlad")}
         env = {**os.environ, "PYTHONPATH": str(ROOT), "STP_USERS": json.dumps(users), "STP_ORIGIN": ORIGIN, "STP_QUIET": "1",
-               "STP_BIND": "127.0.0.1", "STP_PORT": str(port), "STP_DB": tmp + "/team.sqlite", "STP_MCP_SOCKET": tmp + "/tools.sock"}
+               "STP_BIND": "127.0.0.1", "STP_AUTO_ASSIST": "0", "STP_PORT": str(port), "STP_DB": tmp + "/team.sqlite", "STP_MCP_SOCKET": tmp + "/tools.sock"}
         tools = subprocess.Popen([sys.executable, str(ROOT / "server/mcp_service.py")], env=env)
         app = None
         try:
