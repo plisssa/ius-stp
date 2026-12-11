@@ -1,0 +1,1481 @@
+{
+ "rates": {
+  "engineer_L1": 632,
+  "engineer_L2": 913,
+  "engineer_L3": 1194,
+  "head": 1545,
+  "analyst": 1405,
+  "developer": 1405,
+  "qa": 1054,
+  "devops": 1545,
+  "ml": 1756,
+  "pm": 1545,
+  "engineer_avg": 820
+ },
+ "tasks": {
+  "1": 4,
+  "2": 14,
+  "3": 11,
+  "4": 13,
+  "5": 10,
+  "6": 8,
+  "7": 6,
+  "8": 15,
+  "9": 5
+ },
+ "development": {
+  "S1": {
+   "items": [
+    {
+     "work": "Анализ и спецификация",
+     "role": "analyst",
+     "hours": 240,
+     "cost": 421463
+    },
+    {
+     "work": "Архитектура и макеты",
+     "role": "developer",
+     "hours": 120,
+     "cost": 210732
+    },
+    {
+     "work": "Реализация и тесты по tasks.md",
+     "role": "developer",
+     "hours": 852,
+     "cost": 1496195
+    },
+    {
+     "work": "Системные испытания",
+     "role": "qa",
+     "hours": 213,
+     "cost": 280537
+    },
+    {
+     "work": "Окружения, CI, мониторинг",
+     "role": "devops",
+     "hours": 120,
+     "cost": 231805
+    },
+    {
+     "work": "Документация",
+     "role": "analyst",
+     "hours": 80,
+     "cost": 140488
+    },
+    {
+     "work": "Переделки после испытаний",
+     "role": "developer",
+     "hours": 102,
+     "cost": 179543
+    },
+    {
+     "work": "Управление проектом",
+     "role": "pm",
+     "hours": 207,
+     "cost": 400383
+    },
+    {
+     "work": "Резерв на риски",
+     "role": "—",
+     "hours": 0,
+     "cost": 504172
+    }
+   ],
+   "phases": {
+    "1": 40.0,
+    "2": 188.0,
+    "3": 122.0,
+    "4": 150.0,
+    "5": 116.0,
+    "6": 88.0,
+    "7": 68.0,
+    "9": 80.0
+   },
+   "hours": 1934,
+   "cost": 3865318
+  },
+  "S2_S3": {
+   "items": [
+    {
+     "work": "Анализ и спецификация",
+     "role": "analyst",
+     "hours": 240,
+     "cost": 421463
+    },
+    {
+     "work": "Архитектура и макеты",
+     "role": "developer",
+     "hours": 120,
+     "cost": 210732
+    },
+    {
+     "work": "Реализация и тесты по tasks.md",
+     "role": "developer",
+     "hours": 1110,
+     "cost": 1949268
+    },
+    {
+     "work": "Системные испытания",
+     "role": "qa",
+     "hours": 278,
+     "cost": 365488
+    },
+    {
+     "work": "Окружения, CI, мониторинг",
+     "role": "devops",
+     "hours": 120,
+     "cost": 231805
+    },
+    {
+     "work": "Документация",
+     "role": "analyst",
+     "hours": 80,
+     "cost": 140488
+    },
+    {
+     "work": "Классификатор и замеры качества ИИ",
+     "role": "ml",
+     "hours": 130,
+     "cost": 285366
+    },
+    {
+     "work": "Модель угроз и набор атак",
+     "role": "developer",
+     "hours": 40,
+     "cost": 70244
+    },
+    {
+     "work": "Переделки после испытаний",
+     "role": "developer",
+     "hours": 133,
+     "cost": 233912
+    },
+    {
+     "work": "Управление проектом",
+     "role": "pm",
+     "hours": 270,
+     "cost": 521723
+    },
+    {
+     "work": "Резерв на риски",
+     "role": "—",
+     "hours": 0,
+     "cost": 664573
+    }
+   ],
+   "phases": {
+    "1": 40.0,
+    "2": 188.0,
+    "3": 122.0,
+    "4": 150.0,
+    "5": 116.0,
+    "6": 88.0,
+    "7": 68.0,
+    "8": 258.0,
+    "9": 80.0
+   },
+   "hours": 2521,
+   "cost": 5095062
+  }
+ },
+ "schedule": {
+  "rows": [
+   {
+    "key": "A",
+    "name": "Анализ процесса и спецификация (этап 1)",
+    "deps": [],
+    "weeks": 7.5,
+    "start": 0.0,
+    "end": 7.5,
+    "critical": true,
+    "date_start": "2027-01-11",
+    "date_end": "2027-03-04"
+   },
+   {
+    "key": "B",
+    "name": "Архитектура и прототип (этап 2)",
+    "deps": [
+     "A"
+    ],
+    "weeks": 3.8,
+    "start": 7.5,
+    "end": 11.3,
+    "critical": true,
+    "date_start": "2027-03-04",
+    "date_end": "2027-03-31"
+   },
+   {
+    "key": "C",
+    "name": "Подготовка окружения",
+    "deps": [
+     "B"
+    ],
+    "weeks": 0.5,
+    "start": 11.3,
+    "end": 11.8,
+    "critical": true,
+    "date_start": "2027-03-31",
+    "date_end": "2027-04-03"
+   },
+   {
+    "key": "D",
+    "name": "Базовые компоненты",
+    "deps": [
+     "C"
+    ],
+    "weeks": 2.2,
+    "start": 11.8,
+    "end": 14.0,
+    "critical": true,
+    "date_start": "2027-04-03",
+    "date_end": "2027-04-19"
+   },
+   {
+    "key": "E",
+    "name": "US1 Регистрация и уведомления",
+    "deps": [
+     "D"
+    ],
+    "weeks": 2.1,
+    "start": 14.0,
+    "end": 16.1,
+    "critical": false,
+    "date_start": "2027-04-19",
+    "date_end": "2027-05-03"
+   },
+   {
+    "key": "F",
+    "name": "US2 Контроль SLA",
+    "deps": [
+     "E"
+    ],
+    "weeks": 2.6,
+    "start": 16.1,
+    "end": 18.7,
+    "critical": false,
+    "date_start": "2027-05-03",
+    "date_end": "2027-05-21"
+   },
+   {
+    "key": "G",
+    "name": "US4 Закрытие и возобновление",
+    "deps": [
+     "F"
+    ],
+    "weeks": 1.5,
+    "start": 18.7,
+    "end": 20.2,
+    "critical": false,
+    "date_start": "2027-05-21",
+    "date_end": "2027-06-01"
+   },
+   {
+    "key": "H",
+    "name": "US3 Назначение и эскалация",
+    "deps": [
+     "D"
+    ],
+    "weeks": 4.1,
+    "start": 14.0,
+    "end": 18.1,
+    "critical": true,
+    "date_start": "2027-04-19",
+    "date_end": "2027-05-17"
+   },
+   {
+    "key": "I",
+    "name": "US5 Отчётность",
+    "deps": [
+     "H"
+    ],
+    "weeks": 2.4,
+    "start": 18.1,
+    "end": 20.5,
+    "critical": true,
+    "date_start": "2027-05-17",
+    "date_end": "2027-06-03"
+   },
+   {
+    "key": "J",
+    "name": "US6 ИИ-ассистент",
+    "deps": [
+     "I",
+     "E"
+    ],
+    "weeks": 6.0,
+    "start": 20.5,
+    "end": 26.5,
+    "critical": true,
+    "date_start": "2027-06-03",
+    "date_end": "2027-07-15"
+   },
+   {
+    "key": "K",
+    "name": "Сквозные задачи",
+    "deps": [
+     "G",
+     "J"
+    ],
+    "weeks": 0.9,
+    "start": 26.5,
+    "end": 27.4,
+    "critical": true,
+    "date_start": "2027-07-15",
+    "date_end": "2027-07-21"
+   },
+   {
+    "key": "L",
+    "name": "Системные испытания",
+    "deps": [
+     "K"
+    ],
+    "weeks": 2.0,
+    "start": 27.4,
+    "end": 29.4,
+    "critical": true,
+    "date_start": "2027-07-21",
+    "date_end": "2027-08-04"
+   },
+   {
+    "key": "M",
+    "name": "Подготовка данных и обучение пользователей",
+    "deps": [
+     "K"
+    ],
+    "weeks": 2.0,
+    "start": 27.4,
+    "end": 29.4,
+    "critical": false,
+    "date_start": "2027-07-21",
+    "date_end": "2027-08-04"
+   },
+   {
+    "key": "N",
+    "name": "Пилот на одной организации",
+    "deps": [
+     "L",
+     "M"
+    ],
+    "weeks": 4.0,
+    "start": 29.4,
+    "end": 33.4,
+    "critical": true,
+    "date_start": "2027-08-04",
+    "date_end": "2027-09-01"
+   },
+   {
+    "key": "O",
+    "name": "Ввод в эксплуатацию для всех организаций",
+    "deps": [
+     "N"
+    ],
+    "weeks": 2.0,
+    "start": 33.4,
+    "end": 35.4,
+    "critical": true,
+    "date_start": "2027-09-01",
+    "date_end": "2027-09-15"
+   }
+  ],
+  "weeks": 35.4,
+  "critical": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "H",
+   "I",
+   "J",
+   "K",
+   "L",
+   "N",
+   "O"
+  ],
+  "end": "2027-09-15"
+ },
+ "schedule_no_ai": {
+  "rows": [
+   {
+    "key": "A",
+    "name": "Анализ процесса и спецификация (этап 1)",
+    "deps": [],
+    "weeks": 7.5,
+    "start": 0.0,
+    "end": 7.5,
+    "critical": true,
+    "date_start": "2027-01-11",
+    "date_end": "2027-03-04"
+   },
+   {
+    "key": "B",
+    "name": "Архитектура и прототип (этап 2)",
+    "deps": [
+     "A"
+    ],
+    "weeks": 3.8,
+    "start": 7.5,
+    "end": 11.3,
+    "critical": true,
+    "date_start": "2027-03-04",
+    "date_end": "2027-03-31"
+   },
+   {
+    "key": "C",
+    "name": "Подготовка окружения",
+    "deps": [
+     "B"
+    ],
+    "weeks": 0.5,
+    "start": 11.3,
+    "end": 11.8,
+    "critical": true,
+    "date_start": "2027-03-31",
+    "date_end": "2027-04-03"
+   },
+   {
+    "key": "D",
+    "name": "Базовые компоненты",
+    "deps": [
+     "C"
+    ],
+    "weeks": 2.2,
+    "start": 11.8,
+    "end": 14.0,
+    "critical": true,
+    "date_start": "2027-04-03",
+    "date_end": "2027-04-19"
+   },
+   {
+    "key": "E",
+    "name": "US1 Регистрация и уведомления",
+    "deps": [
+     "D"
+    ],
+    "weeks": 2.1,
+    "start": 14.0,
+    "end": 16.1,
+    "critical": false,
+    "date_start": "2027-04-19",
+    "date_end": "2027-05-03"
+   },
+   {
+    "key": "F",
+    "name": "US2 Контроль SLA",
+    "deps": [
+     "E"
+    ],
+    "weeks": 2.6,
+    "start": 16.1,
+    "end": 18.7,
+    "critical": false,
+    "date_start": "2027-05-03",
+    "date_end": "2027-05-21"
+   },
+   {
+    "key": "G",
+    "name": "US4 Закрытие и возобновление",
+    "deps": [
+     "F"
+    ],
+    "weeks": 1.5,
+    "start": 18.7,
+    "end": 20.2,
+    "critical": false,
+    "date_start": "2027-05-21",
+    "date_end": "2027-06-01"
+   },
+   {
+    "key": "H",
+    "name": "US3 Назначение и эскалация",
+    "deps": [
+     "D"
+    ],
+    "weeks": 4.1,
+    "start": 14.0,
+    "end": 18.1,
+    "critical": true,
+    "date_start": "2027-04-19",
+    "date_end": "2027-05-17"
+   },
+   {
+    "key": "I",
+    "name": "US5 Отчётность",
+    "deps": [
+     "H"
+    ],
+    "weeks": 2.4,
+    "start": 18.1,
+    "end": 20.5,
+    "critical": true,
+    "date_start": "2027-05-17",
+    "date_end": "2027-06-03"
+   },
+   {
+    "key": "K",
+    "name": "Сквозные задачи",
+    "deps": [
+     "G",
+     "I"
+    ],
+    "weeks": 0.9,
+    "start": 20.5,
+    "end": 21.4,
+    "critical": true,
+    "date_start": "2027-06-03",
+    "date_end": "2027-06-09"
+   },
+   {
+    "key": "L",
+    "name": "Системные испытания",
+    "deps": [
+     "K"
+    ],
+    "weeks": 2.0,
+    "start": 21.4,
+    "end": 23.4,
+    "critical": true,
+    "date_start": "2027-06-09",
+    "date_end": "2027-06-23"
+   },
+   {
+    "key": "M",
+    "name": "Подготовка данных и обучение пользователей",
+    "deps": [
+     "K"
+    ],
+    "weeks": 2.0,
+    "start": 21.4,
+    "end": 23.4,
+    "critical": false,
+    "date_start": "2027-06-09",
+    "date_end": "2027-06-23"
+   },
+   {
+    "key": "N",
+    "name": "Пилот на одной организации",
+    "deps": [
+     "L",
+     "M"
+    ],
+    "weeks": 4.0,
+    "start": 23.4,
+    "end": 27.4,
+    "critical": true,
+    "date_start": "2027-06-23",
+    "date_end": "2027-07-21"
+   },
+   {
+    "key": "O",
+    "name": "Ввод в эксплуатацию для всех организаций",
+    "deps": [
+     "N"
+    ],
+    "weeks": 2.0,
+    "start": 27.4,
+    "end": 29.4,
+    "critical": true,
+    "date_start": "2027-07-21",
+    "date_end": "2027-08-04"
+   }
+  ],
+  "weeks": 29.4,
+  "critical": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "H",
+   "I",
+   "K",
+   "L",
+   "N",
+   "O"
+  ],
+  "end": "2027-08-04"
+ },
+ "operations": {
+  "S0": {
+   "tickets": 123500,
+   "labor": 18664749,
+   "human_review": 0,
+   "infra": 0,
+   "harness": 0,
+   "model": 0,
+   "ai_ops": 0,
+   "maintenance": 0,
+   "opex": 0,
+   "per_ticket": {
+    "process": 151.13,
+    "it": 0.0,
+    "model": 0.0
+   }
+  },
+  "S1": {
+   "tickets": 123500,
+   "labor": 16228240,
+   "human_review": 0,
+   "infra": 684000,
+   "harness": 0,
+   "model": 0,
+   "ai_ops": 0,
+   "maintenance": 695757,
+   "opex": 1379757,
+   "per_ticket": {
+    "process": 131.4,
+    "it": 11.17,
+    "model": 0.0
+   }
+  },
+  "S2": {
+   "tickets": 123500,
+   "labor": 5553020,
+   "human_review": 3745243,
+   "infra": 684000,
+   "harness": 144000,
+   "model": 840000,
+   "ai_ops": 1056960,
+   "maintenance": 917111,
+   "opex": 3642071,
+   "per_ticket": {
+    "process": 75.29,
+    "it": 29.49,
+    "model": 6.802
+   }
+  },
+  "S3": {
+   "tickets": 123500,
+   "labor": 5553020,
+   "human_review": 3745243,
+   "infra": 684000,
+   "harness": 144000,
+   "model": 142272,
+   "ai_ops": 1056960,
+   "maintenance": 917111,
+   "opex": 2944343,
+   "per_ticket": {
+    "process": 75.29,
+    "it": 23.84,
+    "model": 1.152
+   }
+  }
+ },
+ "implementation": {
+  "S0": 0,
+  "S1": 568507,
+  "S2": 614166,
+  "S3": 614166
+ },
+ "tco": {
+  "S0": {
+   "items": {
+    "Разработка": 0,
+    "Внедрение": 0,
+    "Инфраструктура ИУС": 0,
+    "Сопровождение и развитие": 0,
+    "Модель: сервер или вызовы API": 0,
+    "Harness: песочница, журнал, наблюдаемость ИИ": 0,
+    "Проверка предложений ИИ человеком (human-gate)": 0,
+    "Мониторинг, разметка, переобучение ИИ": 0
+   },
+   "total": 0
+  },
+  "S1": {
+   "items": {
+    "Разработка": 3865318,
+    "Внедрение": 568507,
+    "Инфраструктура ИУС": 2052000,
+    "Сопровождение и развитие": 2087271,
+    "Модель: сервер или вызовы API": 0,
+    "Harness: песочница, журнал, наблюдаемость ИИ": 0,
+    "Проверка предложений ИИ человеком (human-gate)": 0,
+    "Мониторинг, разметка, переобучение ИИ": 0
+   },
+   "total": 8573096
+  },
+  "S2": {
+   "items": {
+    "Разработка": 5095062,
+    "Внедрение": 614166,
+    "Инфраструктура ИУС": 2052000,
+    "Сопровождение и развитие": 2751333,
+    "Модель: сервер или вызовы API": 2520000,
+    "Harness: песочница, журнал, наблюдаемость ИИ": 432000,
+    "Проверка предложений ИИ человеком (human-gate)": 11235729,
+    "Мониторинг, разметка, переобучение ИИ": 3170880
+   },
+   "total": 27871170
+  },
+  "S3": {
+   "items": {
+    "Разработка": 5095062,
+    "Внедрение": 614166,
+    "Инфраструктура ИУС": 2052000,
+    "Сопровождение и развитие": 2751333,
+    "Модель: сервер или вызовы API": 426816,
+    "Harness: песочница, журнал, наблюдаемость ИИ": 432000,
+    "Проверка предложений ИИ человеком (human-gate)": 11235729,
+    "Мониторинг, разметка, переобучение ИИ": 3170880
+   },
+   "total": 25777986
+  }
+ },
+ "cashflow": {
+  "S1": {
+   "capex": 4433825,
+   "saving": 2436509,
+   "extra_opex": 1379757,
+   "flows": [
+    -4433825,
+    325799,
+    1056752,
+    1056752
+   ],
+   "npv": -2755609,
+   "pi": 0.38,
+   "dpp_years": null,
+   "roi": -0.45,
+   "irr": -0.224,
+   "tco": 8573096
+  },
+  "S2": {
+   "capex": 5709228,
+   "saving": 9366486,
+   "extra_opex": 3642071,
+   "flows": [
+    -5709228,
+    2914469,
+    5724415,
+    5724415
+   ],
+   "npv": 4355902,
+   "pi": 1.76,
+   "dpp_years": 1.8,
+   "roi": 1.52,
+   "irr": 0.563,
+   "tco": 27871170
+  },
+  "S3": {
+   "capex": 5709228,
+   "saving": 9366486,
+   "extra_opex": 2944343,
+   "flows": [
+    -5709228,
+    3612197,
+    6422143,
+    6422143
+   ],
+   "npv": 5872954,
+   "pi": 2.03,
+   "dpp_years": 1.6,
+   "roi": 1.88,
+   "irr": 0.691,
+   "tco": 25777986
+  }
+ },
+ "ai_increment": {
+  "S2": {
+   "capex": 1275403,
+   "saving": 6929977,
+   "extra_opex": 2262314,
+   "flows": [
+    -1275403,
+    2588670,
+    4667663,
+    4667663
+   ],
+   "npv": 7111512,
+   "pi": 6.58,
+   "dpp_years": 0.6,
+   "roi": 8.35,
+   "irr": 2.415,
+   "tco": 23437345
+  },
+  "S3": {
+   "capex": 1275403,
+   "saving": 6929977,
+   "extra_opex": 1564586,
+   "flows": [
+    -1275403,
+    3286398,
+    5365391,
+    5365391
+   ],
+   "npv": 8628563,
+   "pi": 7.77,
+   "dpp_years": 0.5,
+   "roi": 9.99,
+   "irr": 2.923,
+   "tco": 21344161
+  }
+ },
+ "sensitivity": {
+  "S3": {
+   "scenario": "S3",
+   "base": "S1",
+   "npv": 8628563,
+   "rows": [
+    {
+     "factor": "Заявок в день",
+     "path": "general.tickets_per_day",
+     "low": 350,
+     "high": 650,
+     "npv_low": 4729625,
+     "npv_high": 12527499
+    },
+    {
+     "factor": "Время составления первого ответа, мин",
+     "path": "process_as_is.first_answer",
+     "low": 4.0,
+     "high": 8.0,
+     "npv_low": 4871585,
+     "npv_high": 12385539
+    },
+    {
+     "factor": "Доля полезных черновиков А4",
+     "path": "process_ai.draft_useful",
+     "low": 0.4,
+     "high": 0.75,
+     "npv_low": 5830262,
+     "npv_high": 11271399
+    },
+    {
+     "factor": "Проверка полезного черновика, мин",
+     "path": "process_ai.draft_review_ok",
+     "low": 2.5,
+     "high": 1.0,
+     "npv_low": 6750075,
+     "npv_high": 9567808
+    },
+    {
+     "factor": "Ставка инженера ML на сопровождение ИИ",
+     "path": "ai_ops.ml_fte",
+     "low": 0.4,
+     "high": 0.1,
+     "npv_low": 7125705,
+     "npv_high": 9379992
+    },
+    {
+     "factor": "Зарплата инженера L1",
+     "path": "salary.engineer_L1",
+     "low": 72000,
+     "high": 108000,
+     "npv_low": 7708121,
+     "npv_high": 9549003
+    },
+    {
+     "factor": "Ставка дисконтирования",
+     "path": "general.discount_rate",
+     "low": 0.22,
+     "high": 0.14,
+     "npv_low": 7977928,
+     "npv_high": 9357383
+    },
+    {
+     "factor": "Цена модели, ₽ за 1000 токенов",
+     "path": "infra.llm_price",
+     "low": 2.4,
+     "high": 0.4,
+     "npv_low": 8009887,
+     "npv_high": 8783232
+    }
+   ]
+  },
+  "S2": {
+   "scenario": "S2",
+   "base": "S1",
+   "npv": 7111512,
+   "rows": [
+    {
+     "factor": "Заявок в день",
+     "path": "general.tickets_per_day",
+     "low": 350,
+     "high": 650,
+     "npv_low": 3119771,
+     "npv_high": 11103250
+    },
+    {
+     "factor": "Время составления первого ответа, мин",
+     "path": "process_as_is.first_answer",
+     "low": 4.0,
+     "high": 8.0,
+     "npv_low": 3354534,
+     "npv_high": 10868487
+    },
+    {
+     "factor": "Доля полезных черновиков А4",
+     "path": "process_ai.draft_useful",
+     "low": 0.4,
+     "high": 0.75,
+     "npv_low": 4313211,
+     "npv_high": 9754348
+    },
+    {
+     "factor": "Проверка полезного черновика, мин",
+     "path": "process_ai.draft_review_ok",
+     "low": 2.5,
+     "high": 1.0,
+     "npv_low": 5233024,
+     "npv_high": 8050757
+    },
+    {
+     "factor": "Сервер с GPU, ₽/мес",
+     "path": "infra.gpu",
+     "low": 125500,
+     "high": 21000,
+     "npv_low": 5663446,
+     "npv_high": 8389984
+    },
+    {
+     "factor": "Ставка инженера ML на сопровождение ИИ",
+     "path": "ai_ops.ml_fte",
+     "low": 0.4,
+     "high": 0.1,
+     "npv_low": 5608654,
+     "npv_high": 7862941
+    },
+    {
+     "factor": "Зарплата инженера L1",
+     "path": "salary.engineer_L1",
+     "low": 72000,
+     "high": 108000,
+     "npv_low": 6191069,
+     "npv_high": 8031952
+    },
+    {
+     "factor": "Ставка дисконтирования",
+     "path": "general.discount_rate",
+     "low": 0.22,
+     "high": 0.14,
+     "npv_low": 6552999,
+     "npv_high": 7737515
+    }
+   ]
+  }
+ },
+ "breakeven": {
+  "S3_tickets_per_day": 168.042,
+  "S3_draft_useful": 0.025,
+  "S2_tickets_per_day": 232.767,
+  "S2_draft_useful": 0.123
+ },
+ "dev_scenarios": {
+  "Классическая разработка": {
+   "hours": 2521,
+   "cost": 5095062,
+   "weeks": 35.4,
+   "end": "2027-09-15",
+   "items": [
+    {
+     "work": "Анализ и спецификация",
+     "role": "analyst",
+     "hours": 240,
+     "cost": 421463
+    },
+    {
+     "work": "Архитектура и макеты",
+     "role": "developer",
+     "hours": 120,
+     "cost": 210732
+    },
+    {
+     "work": "Реализация и тесты по tasks.md",
+     "role": "developer",
+     "hours": 1110,
+     "cost": 1949268
+    },
+    {
+     "work": "Системные испытания",
+     "role": "qa",
+     "hours": 278,
+     "cost": 365488
+    },
+    {
+     "work": "Окружения, CI, мониторинг",
+     "role": "devops",
+     "hours": 120,
+     "cost": 231805
+    },
+    {
+     "work": "Документация",
+     "role": "analyst",
+     "hours": 80,
+     "cost": 140488
+    },
+    {
+     "work": "Классификатор и замеры качества ИИ",
+     "role": "ml",
+     "hours": 130,
+     "cost": 285366
+    },
+    {
+     "work": "Модель угроз и набор атак",
+     "role": "developer",
+     "hours": 40,
+     "cost": 70244
+    },
+    {
+     "work": "Переделки после испытаний",
+     "role": "developer",
+     "hours": 133,
+     "cost": 233912
+    },
+    {
+     "work": "Управление проектом",
+     "role": "pm",
+     "hours": 270,
+     "cost": 521723
+    },
+    {
+     "work": "Резерв на риски",
+     "role": "—",
+     "hours": 0,
+     "cost": 664573
+    }
+   ]
+  },
+  "AI-native (SDD + агент)": {
+   "hours": 2161,
+   "cost": 4676186,
+   "weeks": 32.1,
+   "end": "2027-08-23",
+   "items": [
+    {
+     "work": "Анализ и спецификация",
+     "role": "analyst",
+     "hours": 144,
+     "cost": 252878
+    },
+    {
+     "work": "Архитектура и макеты",
+     "role": "developer",
+     "hours": 96,
+     "cost": 168585
+    },
+    {
+     "work": "Реализация и тесты по tasks.md",
+     "role": "developer",
+     "hours": 777,
+     "cost": 1364488
+    },
+    {
+     "work": "Системные испытания",
+     "role": "qa",
+     "hours": 194,
+     "cost": 255841
+    },
+    {
+     "work": "Окружения, CI, мониторинг",
+     "role": "devops",
+     "hours": 120,
+     "cost": 231805
+    },
+    {
+     "work": "Документация",
+     "role": "analyst",
+     "hours": 40,
+     "cost": 70244
+    },
+    {
+     "work": "Классификатор и замеры качества ИИ",
+     "role": "ml",
+     "hours": 130,
+     "cost": 285366
+    },
+    {
+     "work": "Модель угроз и набор атак",
+     "role": "developer",
+     "hours": 40,
+     "cost": 70244
+    },
+    {
+     "work": "Проверка кода агента человеком",
+     "role": "developer",
+     "hours": 233,
+     "cost": 409346
+    },
+    {
+     "work": "Переделки после испытаний",
+     "role": "developer",
+     "hours": 155,
+     "cost": 272898
+    },
+    {
+     "work": "Управление проектом",
+     "role": "pm",
+     "hours": 232,
+     "cost": 447325
+    },
+    {
+     "work": "Агент разработки: подписка и вызовы модели",
+     "role": "—",
+     "hours": 0,
+     "cost": 237229
+    },
+    {
+     "work": "Резерв на риски",
+     "role": "—",
+     "hours": 0,
+     "cost": 609937
+    }
+   ]
+  },
+  "AI-native, лучший случай": {
+   "hours": 1436,
+   "cost": 3158016,
+   "weeks": 23.8,
+   "end": "2027-06-26",
+   "items": [
+    {
+     "work": "Анализ и спецификация",
+     "role": "analyst",
+     "hours": 108,
+     "cost": 189659
+    },
+    {
+     "work": "Архитектура и макеты",
+     "role": "developer",
+     "hours": 72,
+     "cost": 126439
+    },
+    {
+     "work": "Реализация и тесты по tasks.md",
+     "role": "developer",
+     "hours": 506,
+     "cost": 887707
+    },
+    {
+     "work": "Системные испытания",
+     "role": "qa",
+     "hours": 126,
+     "cost": 166445
+    },
+    {
+     "work": "Окружения, CI, мониторинг",
+     "role": "devops",
+     "hours": 120,
+     "cost": 231805
+    },
+    {
+     "work": "Документация",
+     "role": "analyst",
+     "hours": 28,
+     "cost": 49171
+    },
+    {
+     "work": "Классификатор и замеры качества ИИ",
+     "role": "ml",
+     "hours": 130,
+     "cost": 285366
+    },
+    {
+     "work": "Модель угроз и набор атак",
+     "role": "developer",
+     "hours": 40,
+     "cost": 70244
+    },
+    {
+     "work": "Проверка кода агента человеком",
+     "role": "developer",
+     "hours": 76,
+     "cost": 133156
+    },
+    {
+     "work": "Переделки после испытаний",
+     "role": "developer",
+     "hours": 76,
+     "cost": 133156
+    },
+    {
+     "work": "Управление проектом",
+     "role": "pm",
+     "hours": 154,
+     "cost": 297064
+    },
+    {
+     "work": "Агент разработки: подписка и вызовы модели",
+     "role": "—",
+     "hours": 0,
+     "cost": 175889
+    },
+    {
+     "work": "Резерв на риски",
+     "role": "—",
+     "hours": 0,
+     "cost": 411915
+    }
+   ]
+  },
+  "AI-native, худший случай": {
+   "hours": 3739,
+   "cost": 7984846,
+   "weeks": 50.1,
+   "end": "2027-12-27",
+   "items": [
+    {
+     "work": "Анализ и спецификация",
+     "role": "analyst",
+     "hours": 204,
+     "cost": 358244
+    },
+    {
+     "work": "Архитектура и макеты",
+     "role": "developer",
+     "hours": 120,
+     "cost": 210732
+    },
+    {
+     "work": "Реализация и тесты по tasks.md",
+     "role": "developer",
+     "hours": 1298,
+     "cost": 2279415
+    },
+    {
+     "work": "Системные испытания",
+     "role": "qa",
+     "hours": 324,
+     "cost": 427390
+    },
+    {
+     "work": "Окружения, CI, мониторинг",
+     "role": "devops",
+     "hours": 120,
+     "cost": 231805
+    },
+    {
+     "work": "Документация",
+     "role": "analyst",
+     "hours": 64,
+     "cost": 112390
+    },
+    {
+     "work": "Классификатор и замеры качества ИИ",
+     "role": "ml",
+     "hours": 130,
+     "cost": 285366
+    },
+    {
+     "work": "Модель угроз и набор атак",
+     "role": "developer",
+     "hours": 40,
+     "cost": 70244
+    },
+    {
+     "work": "Проверка кода агента человеком",
+     "role": "developer",
+     "hours": 649,
+     "cost": 1139707
+    },
+    {
+     "work": "Переделки после испытаний",
+     "role": "developer",
+     "hours": 389,
+     "cost": 683824
+    },
+    {
+     "work": "Управление проектом",
+     "role": "pm",
+     "hours": 401,
+     "cost": 773973
+    },
+    {
+     "work": "Агент разработки: подписка и вызовы модели",
+     "role": "—",
+     "hours": 0,
+     "cost": 370254
+    },
+    {
+     "work": "Резерв на риски",
+     "role": "—",
+     "hours": 0,
+     "cost": 1041502
+    }
+   ]
+  }
+ },
+ "slo": {
+  "run": {
+   "started": "2026-12-11 06:03",
+   "minutes": 1.5,
+   "users": 30,
+   "engineers": 25,
+   "clients": 4,
+   "year_tickets": 125000,
+   "new_tickets": 14,
+   "burst_tickets": 13,
+   "rate_per_hour": 180,
+   "model": "qwen2.5:0.5b"
+  },
+  "operations": {
+   "probe": {
+    "requests": 18,
+    "p50_s": 0.008,
+    "p95_s": 0.861,
+    "max_s": 0.861,
+    "errors_5xx": 0
+   },
+   "queue": {
+    "requests": 552,
+    "p50_s": 0.041,
+    "p95_s": 0.943,
+    "max_s": 2.976,
+    "errors_5xx": 0
+   },
+   "card": {
+    "requests": 552,
+    "p50_s": 0.001,
+    "p95_s": 0.022,
+    "max_s": 1.16,
+    "errors_5xx": 0
+   },
+   "portal": {
+    "requests": 63,
+    "p50_s": 0.27,
+    "p95_s": 3.062,
+    "max_s": 3.07,
+    "errors_5xx": 0
+   },
+   "register": {
+    "requests": 14,
+    "p50_s": 0.046,
+    "p95_s": 1.158,
+    "max_s": 1.158,
+    "errors_5xx": 0
+   },
+   "report_year": {
+    "requests": 3,
+    "p50_s": 2.692,
+    "p95_s": 4.694,
+    "max_s": 4.694,
+    "errors_5xx": 0
+   },
+   "ai": {
+    "requests": 3,
+    "p50_s": 0.048,
+    "p95_s": 0.066,
+    "max_s": 0.066,
+    "errors_5xx": 0
+   },
+   "watch": {
+    "requests": 37,
+    "p50_s": 0.001,
+    "p95_s": 0.151,
+    "max_s": 0.789,
+    "errors_5xx": 0
+   },
+   "decision": {
+    "requests": 6,
+    "p50_s": 0.068,
+    "p95_s": 0.875,
+    "max_s": 0.875,
+    "errors_5xx": 0
+   },
+   "observe": {
+    "requests": 1,
+    "p50_s": 0.007,
+    "p95_s": 0.007,
+    "max_s": 0.007,
+    "errors_5xx": 0
+   },
+   "notifications": {
+    "requests": 1,
+    "p50_s": 0.004,
+    "p95_s": 0.004,
+    "max_s": 0.004,
+    "errors_5xx": 0
+   }
+  },
+  "requests": 1211,
+  "errors_5xx": 0,
+  "probes": {
+   "count": 18,
+   "ok": 18
+  },
+  "proposals": {
+   "ready": 14,
+   "timeout": 0,
+   "p50_s": 2.318,
+   "p95_s": 2.966,
+   "max_s": 2.97,
+   "burst_p95_s": 2.924
+  },
+  "slo": [
+   {
+    "key": "register_p95_s",
+    "target": 2.0,
+    "text": "НФТ-03: регистрация заявки ≤ 2 с (95-й перцентиль)",
+    "value": 1.158,
+    "met": true
+   },
+   {
+    "key": "card_p95_s",
+    "target": 1.5,
+    "text": "НФТ-03: открытие карточки ≤ 1,5 с (95-й перцентиль)",
+    "value": 0.022,
+    "met": true
+   },
+   {
+    "key": "report_year_max_s",
+    "target": 10.0,
+    "text": "НФТ-03: отчёт за год ≤ 10 с",
+    "value": 4.694,
+    "met": true
+   },
+   {
+    "key": "notify_p95_s",
+    "target": 60.0,
+    "text": "НФТ-04: уведомление ≤ 1 мин после события (95-й перцентиль)",
+    "value": 0.184,
+    "met": true
+   },
+   {
+    "key": "proposals_p95_s",
+    "target": 60.0,
+    "text": "EARS-14: предложения А1–А4 не позже 60 с после регистрации",
+    "value": 2.966,
+    "met": true
+   },
+   {
+    "key": "availability",
+    "target": 0.995,
+    "text": "НФТ-01: доступность ≥ 99,5 %",
+    "value": 1.0,
+    "met": true
+   }
+  ],
+  "server": {
+   "requests": 1249,
+   "errors_5xx": 0,
+   "availability": 1.0,
+   "llm": {
+    "calls": 14.0,
+    "failed": 0,
+    "seconds": 5.31,
+    "tokens": 4714,
+    "cost_rub": 0.0298
+   },
+   "tools": {
+    "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_candidates\"}": 14,
+    "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_history_with_org\"}": 35,
+    "stp_tool_calls_total{result=\"ok\",tool=\"tickets.get\"}": 14,
+    "stp_tool_calls_total{result=\"ok\",tool=\"kb.search\"}": 14,
+    "stp_tool_calls_total{result=\"ok\",tool=\"tickets.search_similar\"}": 14,
+    "stp_tool_calls_total{result=\"ok\",tool=\"proposal.save\"}": 14
+   }
+  },
+  "assistant": {
+   "proposals": {
+    "A1": 14,
+    "A2": 14,
+    "A3": 14,
+    "A4": 14
+   },
+   "a4": {
+    "модель": 14
+   },
+   "manual": 0,
+   "unavailable": 0,
+   "disabled": []
+  },
+  "server_errors": []
+ }
+}
