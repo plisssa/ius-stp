@@ -228,6 +228,23 @@ description: "Task list for feature 001-stp-ticket-processing"
 
 ---
 
+## Phase 10: SDD-backfill — изменения этапов 2–3
+
+**Purpose**: задачи записаны после реализации (SDD-backfill): изменения учебного сервиса этапов 2 и 3 внесены в spec.md (FR-028–FR-033, SC-010, SC-011) и связаны с кодом. Номера T001–T086 не меняются.
+
+- [x] T087 [P] [US6] Черновик следующего ответа после ответа клиента; устаревание непринятого черновика (FR-028) — `stage2/app.py`: `suggest`, `after_client`, `engineer_answer`
+- [x] T088 [P] [US6] Маскирование персональных данных перед моделью (FR-029) — `stage2/mcp_stdio.py`: `mask`
+- [x] T089 [US6] Еженедельный мониторинг ассистента и автоотключение по доле принятых и бюджету (FR-030) — `stage2/app.py`: `ai_report`, `ai_watch`
+- [x] T090 [P] [US1] Письма клиенту о регистрации, ответе и закрытии, просмотр в портале (FR-033) — `stage2/app.py`: `register`, `engineer_answer`; `stage2/web/app.js`
+- [x] T091 [P] Наблюдаемость: метрики Prometheus, журнал JSON с идентификатором трассы, проба доступности, SLI в разделе «ИИ-ассистент» (FR-031) — `stage2/observe.py`, `stage2/app.py`: `Handler.timed`, `/metrics`, `/api/health`, `/api/observe`
+- [x] T092 [US6] Контроль дрейфа (PSI) и шаблонный режим черновика без модели (FR-032, SC-011) — `stage2/app.py`: `drift`, `ai_watch`, `template`; `stage2/observe.py`: `psi`
+- [x] T093 [P] Индексы базы, отчёт за период агрегатами SQL, номер заявки без перебора, очередь с ограничением по замеру нагрузки за год (SC-010) — `stage2/app.py`: `INDEXES`, `reports`, `next_number`, `QUEUE_LIMIT`
+- [x] T094 Замер SLO/SLI под нагрузкой: 100 пользователей, 125 000 заявок за год, поток ×3 и всплеск (SC-010) — `stage3/slo/load_test.py`, `stage3/slo/slo_results.json`
+
+**Checkpoint**: verify.py проверяет T087–T093; load_test.py — SC-010.
+
+---
+
 ## Dependencies & Execution Order
 
 ### Phase Dependencies

@@ -3,6 +3,7 @@
 !app.py
 !classifier.py
 !priority.py
+!observe.py
 !mcp_stdio.py
 !data.json
 !sla.json

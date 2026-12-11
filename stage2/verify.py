@@ -16,6 +16,7 @@ app.AUTO_ASSIST = False  # фоновые предложения проверя�
 
 with tempfile.TemporaryDirectory() as directory:
     app.DB = str(Path(directory) / "test.sqlite")
+    app.observe.LOG = Path(directory) / "app.jsonl"
     app.init()
     db = app.connect()
 
@@ -65,15 +66,21 @@ with tempfile.TemporaryDirectory() as directory:
         db.execute("DELETE FROM settings")
     assert not db.execute("SELECT 1 FROM proposals WHERE ticket=? AND kind IN ('A1','A2')", (low,)).fetchone()
     assert "ниже порога" in db.execute("SELECT detail FROM audit WHERE ticket=? AND event='Предложение не показано'", (low,)).fetchone()[0]
-    app.save_ai_settings(db, {"ai.A4": "0"}, "Администратор")
+    app.save_ai_settings(db, {"ai.A4": "0", "ai.fallback": "0"}, "Администратор")
     try:
         app.suggest(db, low)
     except ValueError:
         pass
     else:
         raise AssertionError("Черновик при выключенной функции А4")
+    calls = app.observe.sli()["llm"]["calls"]
+    app.save_ai_settings(db, {"ai.fallback": "1"}, "Администратор")
+    assert "Шаблон первого ответа" in app.suggest(db, low)
+    tpl = db.execute("SELECT * FROM proposals WHERE ticket=? AND kind='A4'", (low,)).fetchone()
+    assert tpl["source"].startswith("шаблон") and tpl["confidence"] is None and app.observe.sli()["llm"]["calls"] == calls
+    db.execute("DELETE FROM proposals WHERE ticket=? AND kind='A4'", (low,)); db.commit()
     app.save_ai_settings(db, {"ai.A4": "1"}, "Администратор")
-    print("ИИ-08: предложения ниже порога не показываются, выключатель А4 работает")
+    print("ИИ-08: предложения ниже порога не показываются, выключатель А4 работает; без ИИ — шаблон статьи, модель не вызывается")
 
     leak_ticket = p1  # P3 у клиента, категория «Подключение»
     db.execute("UPDATE tickets SET priority='P1' WHERE id=?", (leak_ticket,)); db.commit()
@@ -269,4 +276,45 @@ with tempfile.TemporaryDirectory() as directory:  # ИИ-10, ИИ-12: монит
     changed = dict(app.ai_watch(db))
     assert "A1" in changed and "A4" in changed and app.setting(db, "ai.A1") == "0" and app.setting(db, "ai.A4") == "0", changed
     print("ИИ-10, ИИ-12: при низкой доле принятых предложений две недели и при превышении бюджета функции отключаются, руководителю письмо")
+
+    # Этап 3: дрейф данных — неделя заявок одной новой категории и одного типа отключает А1 и А4, А4 переходит на шаблон
+    with app.tx(db):
+        db.execute("DELETE FROM settings")
+        db.execute("UPDATE proposals SET decision=NULL, decided_at=NULL")
+        db.execute("UPDATE proposals SET seconds=NULL")
+    assert not app.ai_watch(db), "Дрейф без причины"
+    app.save_ai_settings(db, {"ai.drift_min": "20"}, "Администратор")
+    with app.tx(db):
+        for i in range(30):
+            tid = app.register(db, "ORG-A", "client1", "Клиент Один", f"Новая версия 7.0 #{i}", "После обновления до 7.0 не запускается модуль отчётов", "Обновление", "Ошибка", "P2", "портал", quiet=True)
+            db.execute("UPDATE proposals SET draft='Вопрос о версиях' WHERE ticket=? AND kind='A1'", (tid,))
+    week = app.ai_report(db)["weeks"][0]["drift"]
+    changed = dict(app.ai_watch(db))
+    assert week["psi_topic"] >= 0.25 and week["psi_type"] >= 0.25 and "дрейф" in changed["A1"] and "дрейф" in changed["A4"], (week, changed)
+    note = db.execute("SELECT text FROM notifications WHERE kind='Ассистент: функция отключена' ORDER BY id DESC LIMIT 1").fetchone()[0]
+    assert "шаблону статьи" in note
+    print(f"Дрейф данных: PSI категорий {week['psi_topic']}, типов {week['psi_type']} — А1 и А4 отключены, черновик по шаблону статьи")
+
+    # Этап 3: наблюдаемость — метрики, журнал JSON с trace_id, проба доступности
+    import threading, urllib.request
+    from http.server import ThreadingHTTPServer
+    server = ThreadingHTTPServer(("127.0.0.1", 0), app.Handler)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    base, host = f"http://127.0.0.1:{server.server_port}", f"127.0.0.1:{server.server_port}"
+    app.ORIGIN = base
+    def get(path, trace=None):
+        req = urllib.request.Request(base + path, headers={"Host": host, **({"X-Trace-Id": trace} if trace else {})})
+        with urllib.request.urlopen(req, timeout=10) as r:
+            return r.status, r.headers.get("X-Trace-Id"), r.read().decode()
+    status, _, body = get("/api/health")
+    assert status == 200 and '"db": true' in body
+    _, tid_header, _ = get("/api/tickets", trace="abc123def")
+    assert tid_header == "abc123def"
+    _, _, metrics = get("/metrics")
+    assert 'stp_http_requests_total{route="/api/tickets",method="GET",code="200"}' in metrics and "stp_ai_switch" in metrics and "stp_ai_drift_psi" in metrics
+    lines = [json.loads(x) for x in app.observe.LOG.read_text().splitlines()[-50:]]
+    assert any(x["event"] == "http" and x["trace"] == "abc123def" for x in lines)
+    assert app.observe.sli()["routes"]["/api/tickets"]["p95"] is not None
+    server.shutdown()
+    print("Наблюдаемость: /metrics в формате Prometheus, журнал JSON с trace_id, проба /api/health, SLI по маршрутам")
     db.close()

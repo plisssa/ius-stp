@@ -95,6 +95,7 @@ function stepper(status) {
 }
 
 function meter(p, label = 'уверенность') {
+  if (p == null) return h('small', {class: 'muted'}, 'шаблон, модель не вызывалась');
   const bar = h('span', {class: 'meter-fill' + (p < 0.6 ? ' low' : '')});
   bar.style.width = Math.round(p * 100) + '%';
   return h('span', {class: 'meter', tip: 'Уверенность модели от 0 до 1. Ниже 0,6 — только подсказка, решение за инженером.'}, h('span', {class: 'meter-track'}, bar), h('small', {}, `${label} ${p.toFixed(2).replace('.', ',')}`));
@@ -422,7 +423,15 @@ async function engineerTicket(id, box, quiet) {
         : h('div', {class: 'stack-s'}, h('p', {}, 'Ассистент подберёт инженера с нужной компетенцией и уровнем, с учётом загрузки и опыта работы с организацией.'),
           h('button', {class: 'ai-btn', onclick: run('recommend', () => ({}), ''), tip: 'Контроллер вызовет инструменты MCP-STAFF и запишет рекомендацию; назначение — решение человека'}, 'Подобрать исполнителя'))));
   }
-  if (t.status === 'Waiting for support' && !on('A4')) {
+  let template = null;  // этап 3: при выключенном черновике ИИ — шаблон статьи без вызова модели
+  if (t.status === 'Waiting for support' && !on('A4') && S.ai['ai.fallback'] === '1') {
+    const next = !!t.answered;
+    template = h('div', {class: 'proposal template'},
+      h('div', {class: 'prop-head'}, h('span', {class: 'code', tip: 'Детерминированный режим: черновик ИИ выключен администратором или мониторингом'}, 'А4'), h('b', {}, next ? 'Шаблон следующего ответа' : 'Шаблон первого ответа'), h('span', {class: 'state info-state'}, a4 ? 'ждёт решения' : 'без ИИ')),
+      a4 ? h('div', {class: 'stack-s'}, h('p', {}, 'Текст статьи вставлен в поле ответа ниже. Проверьте его и отправьте.'), because(a4), h('small', {}, 'источник: ' + a4.source))
+        : h('div', {class: 'stack-s'}, h('p', {}, 'Черновик ИИ выключен. Система подставит ' + (next ? 'типовое решение' : 'диагностический вопрос') + ' статьи базы знаний по категории заявки — без вызова модели.'),
+          h('button', {onclick: run('suggest', () => ({}), ''), tip: 'Детерминированная логика: статья выбирается по категории заявки'}, 'Подставить шаблон статьи')));
+  } else if (t.status === 'Waiting for support' && !on('A4')) {
     ai.push(h('div', {class: 'proposal'}, h('div', {class: 'prop-head'}, h('span', {class: 'code'}, 'А4'), h('b', {}, 'Черновик ответа'), h('span', {class: 'state info-state'}, 'отключён администратором')), h('p', {class: 'muted'}, 'Ответьте клиенту вручную — сроки и уведомления работают как обычно.')));
   } else if (t.status === 'Waiting for support') {
     const next = !!t.answered;
@@ -439,12 +448,12 @@ async function engineerTicket(id, box, quiet) {
     ai.push(h('div', {class: 'proposal'}, h('div', {class: 'prop-head'}, h('span', {class: 'code'}, 'А4'), h('b', {}, 'Черновик первого ответа'), decided(a4done))));
   }
   const aiOff = S.ai['ai.enabled'] !== '1';
-  const aiPanel = ai.length || aiOff || t.ai_state ? h('section', {class: 'card ai-panel'},
+  const aiPanel = ai.length || aiOff || t.ai_state || template ? h('section', {class: 'card ai-panel'},
     h('div', {class: 'row'}, h('span', {class: 'ai-badge'}, 'ИИ'), h('span', {class: 'muted'}, 'Ассистент только предлагает — ничего не применяется без вашего решения'),
       info('Тип записывается после «Принять» или «Изменить», исполнитель — после «Назначить», ответ уходит клиенту только после вашей отправки. Предложения с уверенностью ниже порога не показываются. Вызовы инструментов и решения видны в журнале заявки.')),
     aiOff ? h('p', {class: 'flag'}, 'Ассистент отключён администратором. Заявка обрабатывается по процессу кейса без предложений ИИ.') : null,
     t.ai_state ? h('p', {class: 'flag'}, t.ai_state + '. Ответьте вручную или повторите запрос; срок SLA не меняется.') : null,
-    ...(aiOff ? [] : ai)) : null;
+    ...(aiOff ? [] : ai), template) : null;
 
   // --- 3. Ваш ответ клиенту
   let composer = null;
@@ -648,18 +657,21 @@ async function aiView() {
   const num2 = v => v == null ? '—' : String(v).replace('.', ',');
   const period = w => fmt(w.from, {hour: undefined, minute: undefined}) + ' – ' + fmt(w.to, {hour: undefined, minute: undefined});
   box.replaceChildren(
-    section('Управление', 'ИИ-08: администратор выключает ассистента целиком или отдельные функции; заявки при этом обрабатываются по процессу кейса. ИИ-10, ИИ-12: функция отключается сама, если доля принятых предложений ниже порога две недели подряд или стоимость обработки заявки выше бюджета.',
+    section('Управление', 'ИИ-08: администратор выключает ассистента целиком или отдельные функции; заявки при этом обрабатываются по процессу кейса. ИИ-10, ИИ-12: функция отключается сама, если доля принятых предложений ниже порога две недели подряд, стоимость обработки заявки выше бюджета или обнаружен дрейф данных; черновик тогда готовится по шаблону статьи.',
       h('div', {class: 'row'}, sw('ai.enabled', 'Ассистент включён', 'Выключатель ассистента целиком'),
         sw('ai.A1', 'А1 · тип', 'Тип обращения'), sw('ai.A2', 'А2 · приоритет', 'Несоответствие приоритета'),
-        sw('ai.A3', 'А3 · исполнитель', 'Рекомендация исполнителя'), sw('ai.A4', 'А4 · черновик', 'Черновик ответа')),
+        sw('ai.A3', 'А3 · исполнитель', 'Рекомендация исполнителя'), sw('ai.A4', 'А4 · черновик', 'Черновик ответа'),
+        sw('ai.fallback', 'Шаблон без ИИ', 'Если черновик ИИ выключен, система подставляет вопрос или решение статьи без вызова модели')),
       h('div', {class: 'grid-num'},
         num('ai.threshold', 'Порог уверенности', 'Предложения с уверенностью ниже порога не показываются (ИИ-08)'),
         num('ai.accept_min.A1', 'Мин. доля принятых А1', 'ИИ-10'), num('ai.accept_min.A3', 'Мин. доля принятых А3', 'ИИ-10'),
         num('ai.accept_min.A4', 'Мин. доля принятых А4', 'ИИ-04, ИИ-10'), num('ai.min_decisions', 'Мин. решений в неделю', 'Меньше решений — неделя не учитывается'),
-        num('ai.cost_per_hour', 'Стоимость сервера модели, ₽/ч', 'Для расчёта стоимости черновика (ИИ-12)'), num('ai.budget_per_ticket', 'Бюджет на заявку, ₽', 'ИИ-12')),
+        num('ai.cost_per_hour', 'Стоимость сервера модели, ₽/ч', 'Для расчёта стоимости черновика (ИИ-12)'), num('ai.budget_per_ticket', 'Бюджет на заявку, ₽', 'ИИ-12'),
+        num('ai.drift_min', 'Мин. заявок для дрейфа', 'PSI считается, если за неделю не меньше стольких новых заявок'),
+        num('ai.psi_max', 'Порог дрейфа, PSI', 'PSI типов или категорий за неделю не ниже порога — функция отключается (0,25 — общепринятая граница дрейфа)')),
       admin ? save : h('small', {}, 'Изменять настройки может администратор.')),
     section('Мониторинг по неделям', 'ИИ-10: доля принятых предложений (принято без правок или с правками) по функциям, задержка и стоимость черновика, типы обращений для контроля дрейфа.',
-      h('table', {}, h('tr', {}, ['Неделя', 'А1 · принято', 'А3 · принято', 'А4 · принято / без правок', 'А4 · время, медиана / 95 %', 'Токенов', '₽ на заявку', 'Типы обращений'].map(x => h('th', {}, x))),
+      h('table', {}, h('tr', {}, ['Неделя', 'А1 · принято', 'А3 · принято', 'А4 · принято / без правок', 'А4 · время, медиана / 95 %', 'Токенов', '₽ на заявку', 'Дрейф, PSI типов / категорий', 'Типы обращений'].map(x => h('th', {}, x))),
         r.weeks.map(w => h('tr', {},
           h('td', {}, period(w)),
           h('td', {}, `${pct(w.A1.accepted)} (${w.A1.decisions})`),
@@ -668,5 +680,27 @@ async function aiView() {
           h('td', {}, `${num2(w.A4.median_s)} / ${num2(w.A4.p95_s)} с`),
           h('td', {}, w.A4.tokens ?? '—'),
           h('td', {}, num2(w.A4.cost_per_ticket)),
-          h('td', {}, Object.entries(w.types).map(([k, v]) => `${k}: ${v}`).join('; ') || '—'))))));
+          h('td', {class: (w.drift.psi_type ?? 0) >= +set['ai.psi_max'] || (w.drift.psi_topic ?? 0) >= +set['ai.psi_max'] ? 'warn' : ''}, `${num2(w.drift.psi_type)} / ${num2(w.drift.psi_topic)}`),
+          h('td', {}, Object.entries(w.types).map(([k, v]) => `${k}: ${v}`).join('; ') || '—'))))),
+    await observeSection(num2));
+}
+
+async function observeSection(num2) {
+  // Этап 3: наблюдаемость — SLI за последний час, вызовы модели и последние операции трасс.
+  const o = await api('/api/observe').catch(() => null);
+  if (!o) return h('div');
+  const ms = v => v == null ? '—' : Math.round(v * 1000) + ' мс';
+  const routes = Object.entries(o.routes).sort((a, b) => b[1].requests - a[1].requests).slice(0, 10);
+  return section('Наблюдаемость', 'SLI сервиса за последний час: доступность, задержка по маршрутам, ошибки; вызовы модели, токены и стоимость; последние операции трасс (запрос → инструменты MCP → модель). Метрики для Prometheus — /metrics, журнал — logs/app.jsonl.',
+    h('div', {class: 'grid-num'},
+      h('div', {class: 'kpi'}, h('b', {}, o.availability == null ? '—' : (o.availability * 100).toFixed(2).replace('.', ',') + ' %'), h('small', {}, 'доступность (без ответов 5xx)')),
+      h('div', {class: 'kpi'}, h('b', {}, String(o.requests)), h('small', {}, `запросов, ошибок 5xx: ${o.errors_5xx}`)),
+      h('div', {class: 'kpi'}, h('b', {}, String(o.llm.calls)), h('small', {}, `вызовов модели, сбоев: ${o.llm.failed}`)),
+      h('div', {class: 'kpi'}, h('b', {}, num2(o.llm.cost_rub) + ' ₽'), h('small', {}, `стоимость вызовов, токенов: ${o.llm.tokens}`))),
+    h('table', {}, h('tr', {}, ['Маршрут', 'Запросов', 'p50', 'p95', '5xx'].map(x => h('th', {}, x))),
+      routes.map(([r, v]) => h('tr', {}, h('td', {}, r), h('td', {}, String(v.requests)), h('td', {}, ms(v.p50)), h('td', {}, ms(v.p95)), h('td', {}, String(v.errors))))),
+    h('h4', {}, 'Последние операции трасс'),
+    h('table', {}, h('tr', {}, ['Время', 'Трасса', 'Операция', 'Заявка', 'Длительность', 'Итог'].map(x => h('th', {}, x))),
+      o.spans.slice(-12).reverse().map(x => h('tr', {}, h('td', {}, fmt(x.at)), h('td', {}, h('code', {}, x.trace || '—')),
+        h('td', {}, x.name + (x.tool ? ' · ' + x.tool : '') + (x.model ? ' · ' + x.model : '')), h('td', {}, x.ticket || '—'), h('td', {}, ms(x.seconds)), h('td', {}, x.status)))));
 }

@@ -215,3 +215,8 @@ button.new-chip{cursor:pointer}
 .grid-num input.num{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
 .assign{border-top:1px solid var(--line);padding-top:10px;margin-top:10px}
 .assign input,.assign select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px}
+/* этап 3: наблюдаемость и шаблонный режим */
+td.warn{background:var(--amber-bg);color:var(--amber);font-weight:600}
+.kpi{display:flex;flex-direction:column;gap:2px;padding:10px 12px;border:1px solid #e3e6e4;border-radius:8px;background:#fafbfa}
+.kpi b{font-size:20px}
+.proposal.template{border-style:solid;border-color:#b9c2c0;background:#f7f8f7}

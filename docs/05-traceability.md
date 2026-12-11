@@ -91,3 +91,18 @@ BR-14, BR-22 и BR-23 покрыты функциональными требов
 | C-AUDIT | `app.py`: `audit`; таблица `audit` | verify.py |
 | C-AGENT | `app.py`: `classify`, `suggest`, `recommend`, `auto_assist`, `invoke`, `read_tool`, `ai_report`, `ai_watch`; `classifier.py`, `priority.py`, `ml/model.json` | verify.py, verify_shared.py, eval/eval_a1.py, eval/eval_a2.py, eval/eval_a4.py |
 | MCP-TICKETS, MCP-KB, MCP-STAFF | `mcp_stdio.py` (tickets.get, tickets.search_similar, kb.search, staff.get_candidates, staff.get_history_with_org; маскирование данных), `read-only.sb`, `server/mcp_service.py`; манифест `tools.json` | verify.py, verify_shared.py |
+
+## 5.5. Изменения этапа 3 (SDD-backfill)
+
+Требования FR-028–FR-033 и критерии SC-010, SC-011 добавлены в спецификацию после реализации; задачи T087–T094 — в `tasks.md` (Phase 10).
+
+| Требование | Источник | Модуль | Задача | Проверка |
+|---|---|---|---|---|
+| FR-028 | ИИ-04, EARS-14 | `app.py`: `suggest`, `after_client` | T087 | verify.py |
+| FR-029 | ИИ-09, НФТ-09 | `mcp_stdio.py`: `mask` | T088 | verify.py |
+| FR-030 | ИИ-10, ИИ-12, НФТ-13 | `app.py`: `ai_report`, `ai_watch` | T089 | verify.py |
+| FR-031 | НФТ-01, НФТ-13, ИИ-11 | `observe.py`; `app.py`: `Handler.timed`, `/metrics`, `/api/health`, `/api/observe` | T091 | verify.py, load_test.py |
+| FR-032 | ИИ-08, ИИ-10, P4 | `app.py`: `drift`, `template`, `ai_watch`; `observe.py`: `psi` | T092 | verify.py |
+| FR-033 | BR-12, ФТ-22 | `app.py`: `register`, `engineer_answer`; `web/app.js` | T090 | verify_team.py |
+| SC-010 | НФТ-01, НФТ-03, НФТ-05 | `app.py`: `INDEXES`, `reports`, `next_number`, `QUEUE_LIMIT` | T093, T094 | stage3/slo/load_test.py |
+| SC-011 | ИИ-10 | `app.py`: `ai_watch` | T092 | verify.py |
