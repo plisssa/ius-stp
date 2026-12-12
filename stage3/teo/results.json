@@ -602,6 +602,7 @@
    "harness": 0,
    "model": 0,
    "ai_ops": 0,
+   "model_update": 0,
    "maintenance": 0,
    "opex": 0,
    "per_ticket": {
@@ -618,6 +619,7 @@
    "harness": 0,
    "model": 0,
    "ai_ops": 0,
+   "model_update": 0,
    "maintenance": 695757,
    "opex": 1379757,
    "per_ticket": {
@@ -634,11 +636,12 @@
    "harness": 144000,
    "model": 840000,
    "ai_ops": 1056960,
+   "model_update": 105366,
    "maintenance": 917111,
-   "opex": 3642071,
+   "opex": 3747437,
    "per_ticket": {
     "process": 75.29,
-    "it": 29.49,
+    "it": 30.34,
     "model": 6.802
    }
   },
@@ -650,11 +653,12 @@
    "harness": 144000,
    "model": 142272,
    "ai_ops": 1056960,
+   "model_update": 105366,
    "maintenance": 917111,
-   "opex": 2944343,
+   "opex": 3049709,
    "per_ticket": {
     "process": 75.29,
-    "it": 23.84,
+    "it": 24.69,
     "model": 1.152
    }
   }
@@ -675,7 +679,8 @@
     "Модель: сервер или вызовы API": 0,
     "Harness: песочница, журнал, наблюдаемость ИИ": 0,
     "Проверка предложений ИИ человеком (human-gate)": 0,
-    "Мониторинг, разметка, переобучение ИИ": 0
+    "Мониторинг, разметка, переобучение ИИ": 0,
+    "Переаттестация при смене версии модели": 0
    },
    "total": 0
   },
@@ -688,7 +693,8 @@
     "Модель: сервер или вызовы API": 0,
     "Harness: песочница, журнал, наблюдаемость ИИ": 0,
     "Проверка предложений ИИ человеком (human-gate)": 0,
-    "Мониторинг, разметка, переобучение ИИ": 0
+    "Мониторинг, разметка, переобучение ИИ": 0,
+    "Переаттестация при смене версии модели": 0
    },
    "total": 8573096
   },
@@ -701,9 +707,10 @@
     "Модель: сервер или вызовы API": 2520000,
     "Harness: песочница, журнал, наблюдаемость ИИ": 432000,
     "Проверка предложений ИИ человеком (human-gate)": 11235729,
-    "Мониторинг, разметка, переобучение ИИ": 3170880
+    "Мониторинг, разметка, переобучение ИИ": 3170880,
+    "Переаттестация при смене версии модели": 316098
    },
-   "total": 27871170
+   "total": 28187268
   },
   "S3": {
    "items": {
@@ -714,9 +721,10 @@
     "Модель: сервер или вызовы API": 426816,
     "Harness: песочница, журнал, наблюдаемость ИИ": 432000,
     "Проверка предложений ИИ человеком (human-gate)": 11235729,
-    "Мониторинг, разметка, переобучение ИИ": 3170880
+    "Мониторинг, разметка, переобучение ИИ": 3170880,
+    "Переаттестация при смене версии модели": 316098
    },
-   "total": 25777986
+   "total": 26094084
   }
  },
  "cashflow": {
@@ -740,224 +748,225 @@
   "S2": {
    "capex": 5709228,
    "saving": 9366486,
-   "extra_opex": 3642071,
+   "extra_opex": 3747437,
    "flows": [
     -5709228,
-    2914469,
-    5724415,
-    5724415
+    2809103,
+    5619049,
+    5619049
    ],
-   "npv": 4355902,
-   "pi": 1.76,
+   "npv": 4126808,
+   "pi": 1.72,
    "dpp_years": 1.8,
-   "roi": 1.52,
-   "irr": 0.563,
-   "tco": 27871170
+   "roi": 1.46,
+   "irr": 0.543,
+   "tco": 28187268
   },
   "S3": {
    "capex": 5709228,
    "saving": 9366486,
-   "extra_opex": 2944343,
+   "extra_opex": 3049709,
    "flows": [
     -5709228,
-    3612197,
-    6422143,
-    6422143
+    3506831,
+    6316777,
+    6316777
    ],
-   "npv": 5872954,
-   "pi": 2.03,
+   "npv": 5643859,
+   "pi": 1.99,
    "dpp_years": 1.6,
-   "roi": 1.88,
-   "irr": 0.691,
-   "tco": 25777986
+   "roi": 1.83,
+   "irr": 0.672,
+   "tco": 26094084
   }
  },
  "ai_increment": {
   "S2": {
    "capex": 1275403,
    "saving": 6929977,
-   "extra_opex": 2262314,
+   "extra_opex": 2367680,
    "flows": [
     -1275403,
-    2588670,
-    4667663,
-    4667663
+    2483304,
+    4562297,
+    4562297
    ],
-   "npv": 7111512,
-   "pi": 6.58,
+   "npv": 6882417,
+   "pi": 6.4,
    "dpp_years": 0.6,
-   "roi": 8.35,
-   "irr": 2.415,
-   "tco": 23437345
+   "roi": 8.1,
+   "irr": 2.339,
+   "tco": 23753443
   },
   "S3": {
    "capex": 1275403,
    "saving": 6929977,
-   "extra_opex": 1564586,
+   "extra_opex": 1669952,
    "flows": [
     -1275403,
-    3286398,
-    5365391,
-    5365391
+    3181032,
+    5260025,
+    5260025
    ],
-   "npv": 8628563,
-   "pi": 7.77,
+   "npv": 8399468,
+   "pi": 7.59,
    "dpp_years": 0.5,
-   "roi": 9.99,
-   "irr": 2.923,
-   "tco": 21344161
+   "roi": 9.74,
+   "irr": 2.846,
+   "tco": 21660259
   }
  },
  "sensitivity": {
   "S3": {
    "scenario": "S3",
    "base": "S1",
-   "npv": 8628563,
+   "npv": 8399468,
    "rows": [
     {
      "factor": "Заявок в день",
      "path": "general.tickets_per_day",
      "low": 350,
      "high": 650,
-     "npv_low": 4729625,
-     "npv_high": 12527499
+     "npv_low": 4500530,
+     "npv_high": 12298405
     },
     {
      "factor": "Время составления первого ответа, мин",
      "path": "process_as_is.first_answer",
      "low": 4.0,
      "high": 8.0,
-     "npv_low": 4871585,
-     "npv_high": 12385539
+     "npv_low": 4642491,
+     "npv_high": 12156444
     },
     {
      "factor": "Доля полезных черновиков А4",
      "path": "process_ai.draft_useful",
      "low": 0.4,
      "high": 0.75,
-     "npv_low": 5830262,
-     "npv_high": 11271399
+     "npv_low": 5601168,
+     "npv_high": 11042305
     },
     {
      "factor": "Проверка полезного черновика, мин",
      "path": "process_ai.draft_review_ok",
      "low": 2.5,
      "high": 1.0,
-     "npv_low": 6750075,
-     "npv_high": 9567808
+     "npv_low": 6520980,
+     "npv_high": 9338714
     },
     {
      "factor": "Ставка инженера ML на сопровождение ИИ",
      "path": "ai_ops.ml_fte",
      "low": 0.4,
      "high": 0.1,
-     "npv_low": 7125705,
-     "npv_high": 9379992
+     "npv_low": 6896611,
+     "npv_high": 9150897
     },
     {
      "factor": "Зарплата инженера L1",
      "path": "salary.engineer_L1",
      "low": 72000,
      "high": 108000,
-     "npv_low": 7708121,
-     "npv_high": 9549003
+     "npv_low": 7479026,
+     "npv_high": 9319909
     },
     {
      "factor": "Ставка дисконтирования",
      "path": "general.discount_rate",
      "low": 0.22,
      "high": 0.14,
-     "npv_low": 7977928,
-     "npv_high": 9357383
+     "npv_low": 7762745,
+     "npv_high": 9112761
     },
     {
      "factor": "Цена модели, ₽ за 1000 токенов",
      "path": "infra.llm_price",
      "low": 2.4,
      "high": 0.4,
-     "npv_low": 8009887,
-     "npv_high": 8783232
+     "npv_low": 7780792,
+     "npv_high": 8554138
     }
    ]
   },
   "S2": {
    "scenario": "S2",
    "base": "S1",
-   "npv": 7111512,
+   "npv": 6882417,
    "rows": [
     {
      "factor": "Заявок в день",
      "path": "general.tickets_per_day",
      "low": 350,
      "high": 650,
-     "npv_low": 3119771,
-     "npv_high": 11103250
+     "npv_low": 2890677,
+     "npv_high": 10874156
     },
     {
      "factor": "Время составления первого ответа, мин",
      "path": "process_as_is.first_answer",
      "low": 4.0,
      "high": 8.0,
-     "npv_low": 3354534,
-     "npv_high": 10868487
+     "npv_low": 3125440,
+     "npv_high": 10639393
     },
     {
      "factor": "Доля полезных черновиков А4",
      "path": "process_ai.draft_useful",
      "low": 0.4,
      "high": 0.75,
-     "npv_low": 4313211,
-     "npv_high": 9754348
+     "npv_low": 4084117,
+     "npv_high": 9525254
     },
     {
      "factor": "Проверка полезного черновика, мин",
      "path": "process_ai.draft_review_ok",
      "low": 2.5,
      "high": 1.0,
-     "npv_low": 5233024,
-     "npv_high": 8050757
+     "npv_low": 5003929,
+     "npv_high": 7821663
     },
     {
      "factor": "Сервер с GPU, ₽/мес",
      "path": "infra.gpu",
      "low": 125500,
      "high": 21000,
-     "npv_low": 5663446,
-     "npv_high": 8389984
+     "npv_low": 5434352,
+     "npv_high": 8160890
     },
     {
      "factor": "Ставка инженера ML на сопровождение ИИ",
      "path": "ai_ops.ml_fte",
      "low": 0.4,
      "high": 0.1,
-     "npv_low": 5608654,
-     "npv_high": 7862941
+     "npv_low": 5379560,
+     "npv_high": 7633846
     },
     {
      "factor": "Зарплата инженера L1",
      "path": "salary.engineer_L1",
      "low": 72000,
      "high": 108000,
-     "npv_low": 6191069,
-     "npv_high": 8031952
+     "npv_low": 5961975,
+     "npv_high": 7802858
     },
     {
      "factor": "Ставка дисконтирования",
      "path": "general.discount_rate",
      "low": 0.22,
      "high": 0.14,
-     "npv_low": 6552999,
-     "npv_high": 7737515
+     "npv_low": 6337816,
+     "npv_high": 7492894
     }
    ]
   }
  },
  "breakeven": {
-  "S3_tickets_per_day": 168.042,
-  "S3_draft_useful": 0.025,
-  "S2_tickets_per_day": 232.767,
-  "S2_draft_useful": 0.123
+  "S3_tickets_per_day": 176.856,
+  "S3_draft_useful": 0.04,
+  "S2_tickets_per_day": 241.375,
+  "S2_draft_useful": 0.137
  },
+ "s1_required_benefit": 1435186,
  "dev_scenarios": {
   "Классическая разработка": {
    "hours": 2521,
@@ -1292,146 +1301,698 @@
    ]
   }
  },
+ "monte_carlo": {
+  "runs": 10000,
+  "seed": 2026,
+  "inputs": [
+   {
+    "path": "general.discount_rate",
+    "min": 0.14,
+    "mode": 0.18,
+    "max": 0.24
+   },
+   {
+    "path": "general.tickets_per_day",
+    "min": 350,
+    "mode": 500,
+    "max": 650
+   },
+   {
+    "path": "general.first_year_effect",
+    "min": 0.5,
+    "mode": 0.7,
+    "max": 0.9
+   },
+   {
+    "path": "general.dev_overrun",
+    "min": 0.9,
+    "mode": 1.0,
+    "max": 1.6
+   },
+   {
+    "path": "general.salary_index",
+    "min": 0.85,
+    "mode": 1.0,
+    "max": 1.2
+   },
+   {
+    "path": "process_as_is.check",
+    "min": 1.0,
+    "mode": 2.0,
+    "max": 3.0
+   },
+   {
+    "path": "process_as_is.take",
+    "min": 0.5,
+    "mode": 1.0,
+    "max": 2.0
+   },
+   {
+    "path": "process_as_is.head_assign",
+    "min": 2.0,
+    "mode": 3.0,
+    "max": 5.0
+   },
+   {
+    "path": "process_as_is.first_answer",
+    "min": 4.0,
+    "mode": 6.0,
+    "max": 8.0
+   },
+   {
+    "path": "process_ai.check_review",
+    "min": 0.5,
+    "mode": 0.8,
+    "max": 1.2
+   },
+   {
+    "path": "process_ai.head_review",
+    "min": 1.0,
+    "mode": 1.5,
+    "max": 2.5
+   },
+   {
+    "path": "process_ai.draft_useful",
+    "min": 0.4,
+    "mode": 0.58,
+    "max": 0.75
+   },
+   {
+    "path": "process_ai.draft_review_ok",
+    "min": 1.0,
+    "mode": 1.5,
+    "max": 2.5
+   },
+   {
+    "path": "process_ai.draft_review_bad",
+    "min": 0.2,
+    "mode": 0.3,
+    "max": 0.6
+   },
+   {
+    "path": "infra.gpu",
+    "min": 21000,
+    "mode": 70000,
+    "max": 125500
+   },
+   {
+    "path": "infra.llm_price",
+    "min": 0.4,
+    "mode": 0.8,
+    "max": 2.4
+   },
+   {
+    "path": "infra.llm_tokens",
+    "min": 354,
+    "mode": 900,
+    "max": 1500
+   },
+   {
+    "path": "ai_ops.ml_fte",
+    "min": 0.1,
+    "mode": 0.2,
+    "max": 0.4
+   }
+  ],
+  "pairs": {
+   "S3/S0": {
+    "mean": 4140915,
+    "p5": -1483068,
+    "p50": 3951692,
+    "p95": 10397052,
+    "p_positive": 0.8802,
+    "p_payback_3y": 0.8802,
+    "hist": {
+     "lo": -6116393,
+     "step": 626931.825,
+     "counts": [
+      11,
+      10,
+      20,
+      38,
+      72,
+      104,
+      178,
+      197,
+      301,
+      364,
+      481,
+      534,
+      641,
+      624,
+      679,
+      704,
+      701,
+      645,
+      626,
+      572,
+      492,
+      373,
+      321,
+      309,
+      252,
+      193,
+      136,
+      118,
+      88,
+      62,
+      39,
+      41,
+      25,
+      10,
+      17,
+      8,
+      6,
+      1,
+      4,
+      3
+     ]
+    }
+   },
+   "S2/S0": {
+    "mean": 2744779,
+    "p5": -3011199,
+    "p50": 2554340,
+    "p95": 9094684,
+    "p_positive": 0.7658,
+    "p_payback_3y": 0.7658,
+    "hist": {
+     "lo": -8309959,
+     "step": 678349.15,
+     "counts": [
+      3,
+      7,
+      11,
+      33,
+      47,
+      103,
+      117,
+      230,
+      270,
+      345,
+      489,
+      537,
+      661,
+      650,
+      711,
+      773,
+      751,
+      692,
+      621,
+      575,
+      515,
+      387,
+      341,
+      285,
+      224,
+      177,
+      118,
+      83,
+      77,
+      60,
+      33,
+      22,
+      21,
+      15,
+      4,
+      7,
+      1,
+      3,
+      0,
+      1
+     ]
+    }
+   },
+   "S1/S0": {
+    "mean": -3159417,
+    "p5": -5433015,
+    "p50": -3162284,
+    "p95": -825729,
+    "p_positive": 0.0123,
+    "p_payback_3y": 0.0123,
+    "hist": {
+     "lo": -7827536,
+     "step": 239791.875,
+     "counts": [
+      2,
+      3,
+      3,
+      14,
+      27,
+      33,
+      46,
+      81,
+      122,
+      173,
+      210,
+      297,
+      348,
+      399,
+      454,
+      580,
+      591,
+      623,
+      694,
+      677,
+      709,
+      667,
+      544,
+      548,
+      475,
+      385,
+      311,
+      235,
+      210,
+      156,
+      121,
+      95,
+      62,
+      41,
+      23,
+      22,
+      5,
+      5,
+      4,
+      5
+     ]
+    }
+   },
+   "S3/S1": {
+    "mean": 7300331,
+    "p5": 2547444,
+    "p50": 7071799,
+    "p95": 12762878,
+    "p_positive": 0.9977,
+    "p_payback_3y": 0.9977,
+    "hist": {
+     "lo": -1635351,
+     "step": 562771.7,
+     "counts": [
+      2,
+      6,
+      15,
+      18,
+      76,
+      107,
+      170,
+      260,
+      306,
+      408,
+      527,
+      577,
+      676,
+      743,
+      777,
+      719,
+      681,
+      669,
+      598,
+      498,
+      446,
+      357,
+      327,
+      258,
+      186,
+      155,
+      108,
+      87,
+      68,
+      53,
+      34,
+      30,
+      17,
+      15,
+      12,
+      6,
+      3,
+      1,
+      3,
+      1
+     ]
+    }
+   },
+   "S2/S1": {
+    "mean": 5904195,
+    "p5": 963626,
+    "p50": 5692117,
+    "p95": 11485686,
+    "p_positive": 0.9802,
+    "p_payback_3y": 0.9802,
+    "hist": {
+     "lo": -3237045,
+     "step": 561175.35,
+     "counts": [
+      2,
+      4,
+      14,
+      21,
+      58,
+      128,
+      163,
+      216,
+      286,
+      377,
+      448,
+      564,
+      659,
+      625,
+      754,
+      742,
+      709,
+      661,
+      623,
+      539,
+      469,
+      410,
+      331,
+      278,
+      210,
+      176,
+      131,
+      115,
+      76,
+      62,
+      38,
+      36,
+      22,
+      16,
+      18,
+      5,
+      4,
+      6,
+      1,
+      3
+     ]
+    }
+   }
+  },
+  "drivers_S3_S1": [
+   {
+    "path": "process_as_is.first_answer",
+    "rho": 0.489
+   },
+   {
+    "path": "general.tickets_per_day",
+    "rho": 0.476
+   },
+   {
+    "path": "process_as_is.check",
+    "rho": 0.409
+   },
+   {
+    "path": "process_ai.draft_useful",
+    "rho": 0.324
+   },
+   {
+    "path": "process_as_is.head_assign",
+    "rho": 0.183
+   },
+   {
+    "path": "process_ai.draft_review_ok",
+    "rho": -0.172
+   },
+   {
+    "path": "general.salary_index",
+    "rho": 0.165
+   },
+   {
+    "path": "general.first_year_effect",
+    "rho": 0.155
+   },
+   {
+    "path": "ai_ops.ml_fte",
+    "rho": -0.148
+   },
+   {
+    "path": "process_ai.check_review",
+    "rho": -0.145
+   },
+   {
+    "path": "general.discount_rate",
+    "rho": -0.092
+   },
+   {
+    "path": "process_ai.head_review",
+    "rho": -0.077
+   },
+   {
+    "path": "general.dev_overrun",
+    "rho": -0.066
+   },
+   {
+    "path": "infra.llm_price",
+    "rho": -0.062
+   },
+   {
+    "path": "infra.llm_tokens",
+    "rho": -0.038
+   },
+   {
+    "path": "process_ai.draft_review_bad",
+    "rho": -0.036
+   },
+   {
+    "path": "process_as_is.take",
+    "rho": 0.002
+   },
+   {
+    "path": "infra.gpu",
+    "rho": 0.002
+   }
+  ],
+  "drivers_S3_S0": [
+   {
+    "path": "general.tickets_per_day",
+    "rho": 0.503
+   },
+   {
+    "path": "process_as_is.first_answer",
+    "rho": 0.416
+   },
+   {
+    "path": "process_as_is.check",
+    "rho": 0.344
+   },
+   {
+    "path": "general.dev_overrun",
+    "rho": -0.283
+   },
+   {
+    "path": "process_ai.draft_useful",
+    "rho": 0.276
+   },
+   {
+    "path": "process_as_is.take",
+    "rho": 0.275
+   },
+   {
+    "path": "general.first_year_effect",
+    "rho": 0.183
+   },
+   {
+    "path": "process_ai.draft_review_ok",
+    "rho": -0.152
+   },
+   {
+    "path": "process_as_is.head_assign",
+    "rho": 0.149
+   },
+   {
+    "path": "ai_ops.ml_fte",
+    "rho": -0.131
+   },
+   {
+    "path": "process_ai.check_review",
+    "rho": -0.126
+   },
+   {
+    "path": "general.salary_index",
+    "rho": 0.109
+   },
+   {
+    "path": "general.discount_rate",
+    "rho": -0.098
+   },
+   {
+    "path": "process_ai.head_review",
+    "rho": -0.064
+   },
+   {
+    "path": "infra.llm_price",
+    "rho": -0.049
+   },
+   {
+    "path": "infra.llm_tokens",
+    "rho": -0.033
+   },
+   {
+    "path": "process_ai.draft_review_bad",
+    "rho": -0.024
+   },
+   {
+    "path": "infra.gpu",
+    "rho": 0.002
+   }
+  ]
+ },
+ "ai_native_mc": {
+  "runs": 10000,
+  "classic_cost": 5095062,
+  "classic_weeks": 35.4,
+  "p_cheaper": 0.5269,
+  "p_faster": 0.6352,
+  "cost_ratio": {
+   "p5": 0.807,
+   "p50": 0.99,
+   "p95": 1.233
+  },
+  "weeks": {
+   "p5": 29.4,
+   "p50": 34.1,
+   "p95": 40.2
+  }
+ },
  "slo": {
   "run": {
-   "started": "2026-12-11 06:03",
-   "minutes": 1.5,
-   "users": 30,
-   "engineers": 25,
-   "clients": 4,
+   "started": "2026-12-11 14:33",
+   "minutes": 10.0,
+   "users": 100,
+   "engineers": 85,
+   "clients": 14,
    "year_tickets": 125000,
-   "new_tickets": 14,
-   "burst_tickets": 13,
+   "new_tickets": 58,
+   "burst_tickets": 42,
    "rate_per_hour": 180,
+   "think_s": 20.0,
    "model": "qwen2.5:0.5b"
   },
   "operations": {
    "probe": {
-    "requests": 18,
-    "p50_s": 0.008,
-    "p95_s": 0.861,
-    "max_s": 0.861,
-    "errors_5xx": 0
-   },
-   "queue": {
-    "requests": 552,
-    "p50_s": 0.041,
-    "p95_s": 0.943,
-    "max_s": 2.976,
-    "errors_5xx": 0
-   },
-   "card": {
-    "requests": 552,
-    "p50_s": 0.001,
-    "p95_s": 0.022,
-    "max_s": 1.16,
+    "requests": 121,
+    "p50_s": 0.007,
+    "p95_s": 0.011,
+    "max_s": 0.032,
     "errors_5xx": 0
    },
    "portal": {
-    "requests": 63,
-    "p50_s": 0.27,
-    "p95_s": 3.062,
-    "max_s": 3.07,
+    "requests": 425,
+    "p50_s": 0.094,
+    "p95_s": 0.147,
+    "max_s": 0.236,
+    "errors_5xx": 0
+   },
+   "queue": {
+    "requests": 2553,
+    "p50_s": 0.037,
+    "p95_s": 0.058,
+    "max_s": 0.65,
+    "errors_5xx": 0
+   },
+   "card": {
+    "requests": 2553,
+    "p50_s": 0.001,
+    "p95_s": 0.003,
+    "max_s": 0.125,
     "errors_5xx": 0
    },
    "register": {
-    "requests": 14,
-    "p50_s": 0.046,
-    "p95_s": 1.158,
-    "max_s": 1.158,
-    "errors_5xx": 0
-   },
-   "report_year": {
-    "requests": 3,
-    "p50_s": 2.692,
-    "p95_s": 4.694,
-    "max_s": 4.694,
-    "errors_5xx": 0
-   },
-   "ai": {
-    "requests": 3,
-    "p50_s": 0.048,
-    "p95_s": 0.066,
-    "max_s": 0.066,
+    "requests": 58,
+    "p50_s": 0.049,
+    "p95_s": 0.142,
+    "max_s": 0.638,
     "errors_5xx": 0
    },
    "watch": {
-    "requests": 37,
+    "requests": 157,
     "p50_s": 0.001,
-    "p95_s": 0.151,
-    "max_s": 0.789,
+    "p95_s": 0.012,
+    "max_s": 0.259,
+    "errors_5xx": 0
+   },
+   "report_year": {
+    "requests": 20,
+    "p50_s": 0.228,
+    "p95_s": 0.359,
+    "max_s": 0.359,
+    "errors_5xx": 0
+   },
+   "ai": {
+    "requests": 20,
+    "p50_s": 0.004,
+    "p95_s": 0.009,
+    "max_s": 0.009,
     "errors_5xx": 0
    },
    "decision": {
-    "requests": 6,
-    "p50_s": 0.068,
-    "p95_s": 0.875,
-    "max_s": 0.875,
+    "requests": 18,
+    "p50_s": 0.002,
+    "p95_s": 0.022,
+    "max_s": 0.022,
     "errors_5xx": 0
    },
    "observe": {
     "requests": 1,
-    "p50_s": 0.007,
-    "p95_s": 0.007,
-    "max_s": 0.007,
+    "p50_s": 0.009,
+    "p95_s": 0.009,
+    "max_s": 0.009,
     "errors_5xx": 0
    },
    "notifications": {
     "requests": 1,
-    "p50_s": 0.004,
-    "p95_s": 0.004,
-    "max_s": 0.004,
+    "p50_s": 0.005,
+    "p95_s": 0.005,
+    "max_s": 0.005,
     "errors_5xx": 0
    }
   },
-  "requests": 1211,
+  "requests": 5768,
   "errors_5xx": 0,
   "probes": {
-   "count": 18,
-   "ok": 18
+   "count": 121,
+   "ok": 121
   },
   "proposals": {
-   "ready": 14,
+   "ready": 58,
    "timeout": 0,
-   "p50_s": 2.318,
-   "p95_s": 2.966,
-   "max_s": 2.97,
-   "burst_p95_s": 2.924
+   "p50_s": 2.314,
+   "p95_s": 2.901,
+   "max_s": 3.38,
+   "burst_p95_s": 2.901
   },
   "slo": [
    {
     "key": "register_p95_s",
     "target": 2.0,
     "text": "НФТ-03: регистрация заявки ≤ 2 с (95-й перцентиль)",
-    "value": 1.158,
+    "value": 0.142,
     "met": true
    },
    {
     "key": "card_p95_s",
     "target": 1.5,
     "text": "НФТ-03: открытие карточки ≤ 1,5 с (95-й перцентиль)",
-    "value": 0.022,
+    "value": 0.003,
     "met": true
    },
    {
     "key": "report_year_max_s",
     "target": 10.0,
     "text": "НФТ-03: отчёт за год ≤ 10 с",
-    "value": 4.694,
+    "value": 0.359,
     "met": true
    },
    {
     "key": "notify_p95_s",
     "target": 60.0,
     "text": "НФТ-04: уведомление ≤ 1 мин после события (95-й перцентиль)",
-    "value": 0.184,
+    "value": 0.114,
     "met": true
    },
    {
     "key": "proposals_p95_s",
     "target": 60.0,
     "text": "EARS-14: предложения А1–А4 не позже 60 с после регистрации",
-    "value": 2.966,
+    "value": 2.901,
     "met": true
    },
    {
@@ -1443,34 +2004,34 @@
    }
   ],
   "server": {
-   "requests": 1249,
+   "requests": 5926,
    "errors_5xx": 0,
    "availability": 1.0,
    "llm": {
-    "calls": 14.0,
+    "calls": 58.0,
     "failed": 0,
-    "seconds": 5.31,
-    "tokens": 4714,
-    "cost_rub": 0.0298
+    "seconds": 21.57,
+    "tokens": 19906,
+    "cost_rub": 0.3594
    },
    "tools": {
-    "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_candidates\"}": 14,
-    "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_history_with_org\"}": 35,
-    "stp_tool_calls_total{result=\"ok\",tool=\"tickets.get\"}": 14,
-    "stp_tool_calls_total{result=\"ok\",tool=\"kb.search\"}": 14,
-    "stp_tool_calls_total{result=\"ok\",tool=\"tickets.search_similar\"}": 14,
-    "stp_tool_calls_total{result=\"ok\",tool=\"proposal.save\"}": 14
+    "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_candidates\"}": 58,
+    "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_history_with_org\"}": 145,
+    "stp_tool_calls_total{result=\"ok\",tool=\"tickets.get\"}": 58,
+    "stp_tool_calls_total{result=\"ok\",tool=\"kb.search\"}": 58,
+    "stp_tool_calls_total{result=\"ok\",tool=\"tickets.search_similar\"}": 58,
+    "stp_tool_calls_total{result=\"ok\",tool=\"proposal.save\"}": 58
    }
   },
   "assistant": {
    "proposals": {
-    "A1": 14,
-    "A2": 14,
-    "A3": 14,
-    "A4": 14
+    "A1": 58,
+    "A2": 54,
+    "A3": 58,
+    "A4": 58
    },
    "a4": {
-    "модель": 14
+    "модель": 58
    },
    "manual": 0,
    "unavailable": 0,

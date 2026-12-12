@@ -6,7 +6,9 @@
 Запуск из корня репозитория: python3 stage3/teo/teo.py
 """
 import copy
+import functools
 import json
+import random
 import re
 from datetime import date, timedelta
 from pathlib import Path
@@ -28,7 +30,7 @@ def get(a, path):
 
 def rate(a, role):
     """Стоимость часа: зарплата со взносами / норма часов; для проектных работ — на продуктивный час."""
-    return a["salary"][role]["value"] * (1 + get(a, "general.insurance")) / get(a, "general.hours_per_month")
+    return a["salary"][role]["value"] * get(a, "general.salary_index") * (1 + get(a, "general.insurance")) / get(a, "general.hours_per_month")
 
 
 def prate(a, role):
@@ -38,10 +40,11 @@ def prate(a, role):
 def engineer_rate(a):
     n = {lvl: get(a, f"staff.engineers_{lvl}") for lvl in ("L1", "L2", "L3")}
     monthly = sum(n[l] * a["salary"]["engineer_" + l]["value"] for l in n) / sum(n.values())
-    return monthly * (1 + get(a, "general.insurance")) / get(a, "general.hours_per_month")
+    return monthly * get(a, "general.salary_index") * (1 + get(a, "general.insurance")) / get(a, "general.hours_per_month")
 
 
 # ---------------------------------------------------------------- трудоёмкость разработки
+@functools.lru_cache(maxsize=1)
 def tasks():
     phase, out = None, {}
     for line in TASKS.read_text().splitlines():
@@ -111,7 +114,8 @@ def development(a, with_ai=True, mode=None):
         items.append({"work": "Агент разработки: подписка и вызовы модели", "role": "—", "hours": 0, "cost": extra})
     reserve = round((cost + extra) * get(a, "general.contingency"))
     items.append({"work": "Резерв на риски", "role": "—", "hours": 0, "cost": reserve})
-    return {"items": items, "phases": ph, "hours": round(sum(i["hours"] for i in items)), "cost": round(cost + extra + reserve)}
+    total = round((cost + extra + reserve) * get(a, "general.dev_overrun"))  # 1,0 — плановая стоимость; в Монте-Карло — перерасход
+    return {"items": items, "phases": ph, "hours": round(sum(i["hours"] for i in items)), "cost": total}
 
 
 # ---------------------------------------------------------------- график (метод критического пути)
@@ -208,14 +212,15 @@ def operations(a, scenario):
     ao = a["ai_ops"]
     if scenario in ("S2", "S3"):
         label_h = (ao["sample_week"]["value"] * 52 + ao["retrain_per_year"]["value"] * ao["retrain_label"]["value"]) * ao["label_min"]["value"] / 60
-        out["ai_ops"] = round(ao["ml_fte"]["value"] * a["salary"]["ml"]["value"] * (1 + get(a, "general.insurance")) * 12
+        out["ai_ops"] = round(ao["ml_fte"]["value"] * a["salary"]["ml"]["value"] * get(a, "general.salary_index") * (1 + get(a, "general.insurance")) * 12
                               + label_h * l2 + ao["redteam_hours"]["value"] * 4 * prate(a, "developer")
                               + ao["gate_hours_month"]["value"] * 12 * hr)
+        out["model_update"] = round(ao["model_update_per_year"]["value"] * ao["model_update_hours"]["value"] * prate(a, "ml"))
     else:
-        out["ai_ops"] = 0
+        out["ai_ops"] = out["model_update"] = 0
     dev = development(a, with_ai=scenario in ("S2", "S3"))["cost"] if scenario != "S0" else 0
     out["maintenance"] = round(dev * get(a, "general.maintenance_share"))
-    out["opex"] = out["infra"] + out["harness"] + out["model"] + out["ai_ops"] + out["maintenance"]
+    out["opex"] = out["infra"] + out["harness"] + out["model"] + out["ai_ops"] + out["model_update"] + out["maintenance"]
     out["per_ticket"] = {"process": round((out["labor"] + out["human_review"]) / tickets, 2),
                          "it": round(out["opex"] / tickets, 2),
                          "model": round(out["model"] / tickets, 3)}
@@ -245,7 +250,7 @@ def cashflow(a, scenario, base="S0"):
         capex -= development(a, with_ai=base in ("S2", "S3"))["cost"] + implementation(a, base)
     saving = (ob["labor"] + ob["human_review"]) - (op["labor"] + op["human_review"])
     extra_opex = op["opex"] - ob["opex"]
-    flows = [-capex] + [round(saving * (0.7 if y == 1 else 1.0) - extra_opex) for y in range(1, years + 1)]
+    flows = [-capex] + [round(saving * (get(a, "general.first_year_effect") if y == 1 else 1.0) - extra_opex) for y in range(1, years + 1)]
     npv = sum(f / (1 + r) ** t for t, f in enumerate(flows))
     disc = [f / (1 + r) ** t for t, f in enumerate(flows)]
     acc, dpp = 0.0, None
@@ -258,6 +263,14 @@ def cashflow(a, scenario, base="S0"):
             "npv": round(npv), "pi": round(1 + npv / capex, 2) if capex > 0 else None, "dpp_years": dpp,
             "roi": round((sum(flows[1:]) - capex) / capex, 2) if capex > 0 else None, "irr": irr(flows),
             "tco": round(capex + op["opex"] * years + op["human_review"] * years)}
+
+
+def s1_required_benefit(a=BASE):
+    """Нефинансовый эффект ИУС без ИИ (предотвращённые нарушения SLA, штрафы, отток), при котором NPV S1 = 0:
+    недостающий NPV делится на дисконтированный аннуитетный множитель с учётом эффекта первого года."""
+    r, years = get(a, "general.discount_rate"), int(get(a, "general.horizon_years"))
+    factor = sum((get(a, "general.first_year_effect") if t == 1 else 1.0) / (1 + r) ** t for t in range(1, years + 1))
+    return round(max(0.0, -cashflow(a, "S1")["npv"]) / factor)
 
 
 def irr(flows):
@@ -283,7 +296,8 @@ def tco(a, scenario):
              "Сопровождение и развитие": op["maintenance"] * years, "Модель: сервер или вызовы API": op["model"] * years,
              "Harness: песочница, журнал, наблюдаемость ИИ": op["harness"] * years,
              "Проверка предложений ИИ человеком (human-gate)": op["human_review"] * years,
-             "Мониторинг, разметка, переобучение ИИ": op["ai_ops"] * years}
+             "Мониторинг, разметка, переобучение ИИ": op["ai_ops"] * years,
+             "Переаттестация при смене версии модели": op["model_update"] * years}
     return {"items": items, "total": sum(items.values())}
 
 
@@ -333,6 +347,95 @@ def breakeven(path, lo, hi, scenario="S3", base="S1"):
     return round(mid, 3)
 
 
+# ---------------------------------------------------------------- анализ Монте-Карло
+MC_RUNS, MC_SEED = 10000, 2026
+MC_PAIRS = (("S3", "S0"), ("S2", "S0"), ("S1", "S0"), ("S3", "S1"), ("S2", "S1"))
+
+
+def mc_inputs(a=BASE):
+    """Допущения с диапазоном min–max: треугольное распределение с модой в базовом значении."""
+    return [(f"{g}.{k}", v["min"], v["value"], v["max"]) for g, items in a.items() if not g.startswith("_") and g != "ai_native"
+            for k, v in items.items() if isinstance(v, dict) and "min" in v]
+
+
+def quantiles(xs, qs=(0.05, 0.5, 0.95)):
+    s = sorted(xs)
+    return [s[min(len(s) - 1, int(q * len(s)))] for q in qs]
+
+
+def ranks(xs):
+    order = sorted(range(len(xs)), key=xs.__getitem__)
+    r = [0] * len(xs)
+    for i, j in enumerate(order):
+        r[j] = i
+    return r
+
+
+def spearman(x, y):
+    rx, ry = ranks(x), ranks(y)
+    n = len(x)
+    mx = my = (n - 1) / 2
+    cov = sum((a - mx) * (b - my) for a, b in zip(rx, ry))
+    var = sum((a - mx) ** 2 for a in rx)
+    return cov / var
+
+
+def monte_carlo(runs=MC_RUNS, seed=MC_SEED):
+    """NPV и срок окупаемости сценариев при одновременном случайном изменении всех неопределённых допущений."""
+    rnd = random.Random(seed)
+    inputs = mc_inputs()
+    samples = {p: [] for p, *_ in inputs}
+    out = {f"{s}/{b}": {"npv": [], "dpp": []} for s, b in MC_PAIRS}
+    for _ in range(runs):
+        a = copy.deepcopy(BASE)
+        for path, lo, mode, hi in inputs:
+            g, k = path.split(".")
+            x = rnd.triangular(lo, hi, mode)
+            a[g][k]["value"] = x
+            samples[path].append(x)
+        for s, b in MC_PAIRS:
+            cf = cashflow(a, s, b)
+            out[f"{s}/{b}"]["npv"].append(cf["npv"])
+            out[f"{s}/{b}"]["dpp"].append(cf["dpp_years"])
+    res = {"runs": runs, "seed": seed, "inputs": [{"path": p, "min": lo, "mode": m, "max": hi} for p, lo, m, hi in inputs], "pairs": {}}
+    for key, v in out.items():
+        npv = v["npv"]
+        p5, p50, p95 = quantiles(npv)
+        lo, hi = min(npv), max(npv)
+        step = (hi - lo) / 40 or 1
+        hist = [0] * 40
+        for x in npv:
+            hist[min(39, int((x - lo) / step))] += 1
+        res["pairs"][key] = {"mean": round(sum(npv) / runs), "p5": p5, "p50": p50, "p95": p95,
+                             "p_positive": round(sum(x > 0 for x in npv) / runs, 4),
+                             "p_payback_3y": round(sum(d is not None for d in v["dpp"]) / runs, 4),
+                             "hist": {"lo": lo, "step": step, "counts": hist}}
+    for pair in ("S3/S1", "S3/S0"):
+        drivers = [{"path": p, "rho": round(spearman(samples[p], out[pair]["npv"]), 3)} for p in samples]
+        res["drivers_" + pair.replace("/", "_")] = sorted(drivers, key=lambda d: -abs(d["rho"]))
+    return res
+
+
+def ai_native_mc(runs=MC_RUNS, seed=MC_SEED):
+    """Вероятность того, что AI-native дешевле и короче классики при случайных коэффициентах в их диапазонах."""
+    rnd = random.Random(seed)
+    classic = development(BASE, True)["cost"], schedule(BASE, True)["weeks"]
+    keys = [k for k, v in BASE["ai_native"].items() if isinstance(v, dict) and "low" in v]
+    ratio, weeks = [], []
+    for _ in range(runs):
+        a = copy.deepcopy(BASE)
+        for k in keys:
+            v = a["ai_native"][k]
+            v["value"] = rnd.triangular(v["low"], v["high"], v["value"])
+        ratio.append(development(a, True, "base")["cost"] / classic[0])
+        weeks.append(schedule(a, True, "base")["weeks"])
+    p5, p50, p95 = quantiles(ratio)
+    return {"runs": runs, "classic_cost": classic[0], "classic_weeks": classic[1],
+            "p_cheaper": round(sum(r < 1 for r in ratio) / runs, 4), "p_faster": round(sum(w < classic[1] for w in weeks) / runs, 4),
+            "cost_ratio": {"p5": round(p5, 3), "p50": round(p50, 3), "p95": round(p95, 3)},
+            "weeks": dict(zip(("p5", "p50", "p95"), (round(x, 1) for x in quantiles(weeks))))}
+
+
 # ---------------------------------------------------------------- классика и AI-native
 def dev_scenarios(a):
     out = {}
@@ -363,10 +466,18 @@ def main():
                       "S3_draft_useful": breakeven("process_ai.draft_useful", 0.0, 1.0),
                       "S2_tickets_per_day": breakeven("general.tickets_per_day", 20, 5000, "S2"),
                       "S2_draft_useful": breakeven("process_ai.draft_useful", 0.0, 1.0, "S2")},
+        "s1_required_benefit": s1_required_benefit(a),
         "dev_scenarios": dev_scenarios(a),
+        "monte_carlo": monte_carlo(),
+        "ai_native_mc": ai_native_mc(),
         "slo": slo,
     }
     (HERE / "results.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
+    # вход интерактивной модели на странице этапа (stage3/web): допущения и виды задач tasks.md по фазам
+    web = {"assumptions": a, "tasks": {str(ph): [k for _, k in items] for ph, items in tasks().items()},
+           "mc": {"runs": MC_RUNS, "seed": MC_SEED, "pairs": [f"{s}/{b}" for s, b in MC_PAIRS]}, "scenarios": SCENARIOS}
+    (HERE.parent / "web").mkdir(exist_ok=True)
+    (HERE.parent / "web" / "teo_input.json").write_text(json.dumps(web, ensure_ascii=False, separators=(",", ":")))
     import teo_xlsx
     teo_xlsx.write(result, a, HERE / "ТЭО_ИУС_СТП_вариант12.xlsx")
     c = result["cashflow"]
@@ -376,9 +487,14 @@ def main():
         print(s, SCENARIOS[s], "NPV", c[s]["npv"], "DPP", c[s]["dpp_years"], "IRR", c[s]["irr"], "TCO", result["tco"][s]["total"])
     for s, v in result["ai_increment"].items():
         print("ИИ-контур", s, "к S1: NPV", v["npv"], "DPP", v["dpp_years"], "экономия", v["saving"], "доп. эксплуатация", v["extra_opex"])
-    print("Безубыточность:", result["breakeven"])
+    print("Безубыточность:", result["breakeven"], "· S1 оправдан при нефинансовом эффекте от", result["s1_required_benefit"], "₽ в год")
     for k, v in result["dev_scenarios"].items():
         print(k, v["hours"], "ч", v["cost"], "₽", v["weeks"], "нед.")
+    for k, v in result["monte_carlo"]["pairs"].items():
+        print("Монте-Карло", k, "P(NPV>0)", v["p_positive"], "P5/P50/P95", v["p5"], v["p50"], v["p95"])
+    print("Драйверы S3/S1:", result["monte_carlo"]["drivers_S3_S1"][:5])
+    print("Драйверы S3/S0:", result["monte_carlo"]["drivers_S3_S0"][:5])
+    print("AI-native:", result["ai_native_mc"])
 
 
 if __name__ == "__main__":

@@ -1,0 +1,524 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Интерактивная модель ТЭО · этап 3 · ИУС СТП</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=PT+Sans:wght@400;700&display=swap">
+<style>
+/* Интерактивная модель ТЭО: калькулятор, Монте-Карло, карта рисков, запас по нагрузке. Расчёт — web/teo-model.js (перенос teo.py). */
+:root {
+  --bg: #F3F4F1; --surface: #FFFFFF; --fg: #1D2B3A; --muted: #5E6A79; --line: #D6DCE3; --grid: #E6EAEE;
+  --accent: #2B63C6; --accent-soft: #E3EBF9; --warm: #B65A1F;
+  --s1: #2B63C6; --s2: #00876E; --s3: #C8692A; --loss: #B3412F; --gain: #2B63C6; --mid: #8A94A0;
+  --z1: #DCEFE3; --z2: #FBF1D0; --z3: #FBE2CC; --z4: #F6D2CB;
+  --display: 'Rubik', 'Trebuchet MS', Arial, sans-serif; --text: 'PT Sans', Arial, sans-serif;
+  color-scheme: light;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #141C26; --surface: #1D2733; --fg: #E8ECF1; --muted: #A3AFBD; --line: #2F3B4A; --grid: #2A3542;
+  --accent: #7EA6F0; --accent-soft: #24344D; --warm: #E9A36B;
+  --s1: #5B8EE6; --s2: #14A383; --s3: #D9793A; --loss: #E0715E; --gain: #5B8EE6; --mid: #7D8896;
+  --z1: #1F3A2C; --z2: #3A3520; --z3: #43301F; --z4: #4A2622; color-scheme: dark } }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--fg); font: 15px/1.45 var(--text); }
+a { color: var(--accent); }
+.wrap { max-width: 1280px; margin: 0 auto; padding: 18px max(16px, env(safe-area-inset-right, 0px)) 40px max(16px, env(safe-area-inset-left, 0px)); }
+header { display: grid; gap: 6px; margin-bottom: 14px; }
+h1 { font: 600 1.5rem var(--display); margin: 0; text-wrap: balance; }
+h2 { font: 500 1.08rem var(--display); margin: 0 0 6px; }
+.sub { color: var(--muted); margin: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0 14px; }
+button, select, input[type=number] { font: 600 0.9rem var(--text); color: var(--fg); background: var(--surface);
+  border: 1px solid var(--line); border-radius: 999px; padding: 6px 13px; cursor: pointer; }
+input[type=number] { width: 7.5em; border-radius: 8px; cursor: text; }
+button:hover { border-color: var(--accent); }
+button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+button[aria-pressed="true"], button[aria-selected="true"] { background: var(--accent-soft); border-color: var(--accent); }
+button.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+@media (prefers-color-scheme: dark) { button.primary { color: #0F1722; } }
+.panel { display: none; }
+.panel.on { display: block; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 16px; min-width: 0; }
+.grid2 { display: grid; grid-template-columns: 360px minmax(0, 1fr); gap: 14px; align-items: start; }
+.grid-risk { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.label { font-size: 0.74rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); margin: 0 0 4px; }
+.note { color: var(--muted); font-size: 0.86rem; margin: 8px 0 0; }
+.sliders { max-height: 78vh; overflow: auto; padding-right: 4px; }
+.group { margin: 4px 0 14px; }
+.sl { display: grid; gap: 2px; margin: 0 0 11px; }
+.sl .row { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.sl .name { font-size: 0.9rem; }
+.sl .val { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sl .val.changed { color: var(--warm); }
+.sl input[type=range] { width: 100%; accent-color: var(--accent); margin: 2px 0 0; }
+.sl .range { display: flex; justify-content: space-between; color: var(--muted); font-size: 0.74rem; }
+.tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-bottom: 12px; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; border-top: 4px solid var(--c); }
+.tile .t { font-weight: 700; margin: 0 0 4px; }
+.tile .big { font: 600 1.6rem var(--display); margin: 0; font-variant-numeric: tabular-nums; }
+.tile dl { display: grid; grid-template-columns: auto auto; gap: 2px 10px; margin: 6px 0 0; font-size: 0.88rem; }
+.tile dt { color: var(--muted); } .tile dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.delta { color: var(--muted); font-size: 0.85rem; }
+.facts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
+.fact { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; }
+.fact b { font: 600 1.15rem var(--display); display: block; font-variant-numeric: tabular-nums; }
+.fact span { color: var(--muted); font-size: 0.86rem; }
+.chart { position: relative; }
+.chart svg { width: 100%; height: auto; display: block; overflow: visible; }
+.chart text { fill: var(--muted); font: 12px var(--text); }
+.chart .ax { stroke: var(--grid); stroke-width: 1; }
+.chart .zero { stroke: var(--muted); stroke-width: 1.2; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px 10px; font-size: 0.85rem; box-shadow: 0 4px 14px rgba(0,0,0,0.12); white-space: nowrap; display: none; z-index: 5; }
+.tip .sw { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: -1px; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 0.86rem; margin: 4px 0 8px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.progress { height: 6px; background: var(--grid); border-radius: 3px; overflow: hidden; margin: 6px 0 10px; }
+.progress > div { height: 100%; width: 0; background: var(--accent); transition: width 0.15s; }
+.match { font-weight: 700; }
+table { border-collapse: collapse; width: 100%; font-size: 0.86rem; }
+th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { color: var(--muted); font-weight: 400; }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+.bubble { cursor: pointer; transition: transform 0.7s cubic-bezier(.2,.7,.2,1); }
+.bubble circle { stroke: var(--surface); stroke-width: 2; }
+.bubble:hover circle, .bubble.sel circle { stroke: var(--fg); stroke-width: 2.5; }
+.bubble text { fill: #fff; font: 700 11px var(--text); text-anchor: middle; pointer-events: none; }
+.risklist { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.risklist button { padding: 4px 10px; font-size: 0.82rem; }
+.det dl { display: grid; gap: 6px; margin: 8px 0 0; }
+.det dt { font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; color: var(--muted); }
+.det dd { margin: 0; }
+.score { font: 600 1.2rem var(--display); }
+.bar { transition: width 0.6s cubic-bezier(.2,.7,.2,1); }
+.err { color: var(--loss); }
+@media (max-width: 900px) { .grid2, .grid-risk { grid-template-columns: 1fr; } .tiles, .facts { grid-template-columns: 1fr; } .sliders { max-height: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <h1>Интерактивная модель ТЭО · ИУС СТП, этап 3</h1>
+  <p class="sub">Расчёт повторяет <a href="teo/teo.py">teo/teo.py</a> и <a href="teo/ТЭО_ИУС_СТП_вариант12.xlsx">Excel</a> до рубля (<a href="web/check_model.js">проверка</a>) ·
+    <a href="./">страница этапа</a> · <a href="Этап3_Отчёт_вариант12.pdf">отчёт</a> · <a href="../">модель процесса</a> · <a href="../stage2/flow.html">путь заявки через harness</a></p>
+</header>
+<nav class="tabs" role="tablist" aria-label="Разделы">
+  <button type="button" role="tab" data-tab="calc" aria-selected="true">Калькулятор ТЭО</button>
+  <button type="button" role="tab" data-tab="mc" aria-selected="false">Монте-Карло</button>
+  <button type="button" role="tab" data-tab="risk" aria-selected="false">Карта рисков NIST</button>
+  <button type="button" role="tab" data-tab="cap" aria-selected="false">Запас по нагрузке</button>
+</nav>
+
+<section class="panel on" id="calc" role="tabpanel">
+  <div class="grid2">
+    <div class="card">
+      <h2>Допущения</h2>
+      <p class="note" style="margin-top:0">Диапазоны — из <a href="teo/assumptions.json">assumptions.json</a>; источник значения — во всплывающей подсказке. Изменённые значения выделены цветом.</p>
+      <div class="controls" style="margin-top:8px"><button type="button" id="reset">Вернуть базовые значения</button></div>
+      <div class="sliders" id="sliders"></div>
+    </div>
+    <div>
+      <div class="tiles" id="tiles"></div>
+      <div class="card">
+        <h2>Накопленный дисконтированный денежный поток к процессу «как есть»</h2>
+        <div class="legend" id="cf-legend"></div>
+        <div class="chart" id="cf-chart"><div class="tip"></div></div>
+        <p class="note">Год 0 — разработка и внедрение; годы 1–3 — экономия труда минус дополнительная эксплуатация. Линия пересекает ноль — проект окупился.</p>
+      </div>
+      <div class="facts" id="facts"></div>
+    </div>
+  </div>
+</section>
+
+<section class="panel" id="mc" role="tabpanel">
+  <div class="card">
+    <h2>Вероятностный анализ: все допущения меняются одновременно</h2>
+    <div class="controls">
+      <span class="label" style="margin:0">Сравнение</span>
+      <span id="pairs"></span>
+    </div>
+    <div class="controls">
+      <label>Прогонов <select id="runs"><option value="1000">1 000</option><option value="10000" selected>10 000</option></select></label>
+      <label>Начальное значение генератора <input type="number" id="seed" value="2026"></label>
+      <button type="button" id="seed-rand">Случайное</button>
+      <button type="button" class="primary" id="run">Запустить</button>
+    </div>
+    <div class="progress"><div id="bar"></div></div>
+    <div class="tiles" id="mc-tiles" style="grid-template-columns: repeat(4, minmax(0,1fr))"></div>
+    <div class="legend"><span><i style="background:var(--loss)"></i>NPV &lt; 0</span><span><i style="background:var(--mid)"></i>интервал содержит 0</span><span><i style="background:var(--gain)"></i>NPV &gt; 0</span></div>
+    <div class="chart" id="mc-chart"><div class="tip"></div></div>
+    <p class="note" id="mc-note">Каждое допущение с диапазоном берётся из треугольного распределения: минимум — значение из калькулятора — максимум. Нажмите «Запустить».</p>
+  </div>
+</section>
+
+<section class="panel" id="risk" role="tabpanel">
+  <div class="grid-risk">
+    <div class="card">
+      <h2>Карта рисков ИИ-компонента: вероятность × ущерб</h2>
+      <div class="controls">
+        <button type="button" data-when="before" aria-pressed="true">До мер</button>
+        <button type="button" data-when="after" aria-pressed="false">После мер</button>
+        <button type="button" id="play">Показать переход</button>
+      </div>
+      <div class="chart" id="risk-chart"><div class="tip"></div></div>
+      <div class="risklist" id="risklist"></div>
+      <p class="note">Шкалы 1–5 с критериями — в отчёте, подраздел 2.5. Оценка: до 4 — низкий, 5–9 — средний, 10–15 — высокий, от 16 — критический. Данные — <a href="risks/risks.json">risks/risks.json</a>.</p>
+    </div>
+    <aside class="card det" id="risk-det" aria-live="polite"><p class="note" style="margin:0">Щёлкните по риску — здесь появятся источник (Map), измерение (Measure), меры (Manage), подкатегории NIST AI RMF и основание оценки после мер.</p></aside>
+  </div>
+</section>
+
+<section class="panel" id="cap" role="tabpanel">
+  <div class="card">
+    <h2>Один экземпляр сервиса под растущей нагрузкой: SLI в процентах от цели SLO</h2>
+    <div class="controls" id="cap-btns"></div>
+    <div class="facts" id="cap-facts" style="margin:0 0 12px"></div>
+    <div class="chart" id="cap-chart"><div class="tip"></div></div>
+    <p class="note">100 пользователей, 125 000 заявок за год в базе, 10 минут на прогон; ×1 — обновление страницы раз в 20 с, как в интерфейсе. Данные — <a href="slo/slo_results.json">×1</a>, <a href="slo/slo_x2.json">×2</a>, <a href="slo/slo_x3.json">×3</a>, <a href="slo/slo_stress.json">×5</a>; сценарий — <a href="slo/load_test.py">load_test.py</a>.</p>
+  </div>
+</section>
+</div>
+
+<script src="web/teo-model.js"></script>
+<script>
+'use strict';
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const nf = (x, d = 0) => Number(x).toLocaleString('ru-RU', { minimumFractionDigits: d, maximumFractionDigits: d }).replace(/\s/g, ' ').replace(/^-/, '−');
+const mln = (x, d = 1) => nf(x / 1e6, d);
+const signed = (x, d = 2) => (x > 0 ? '+' : x < 0 ? '−' : '') + nf(Math.abs(x) / 1e6, d);
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+const SVG = (tag, attrs = {}, parent) => { const el = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v); if (parent) parent.appendChild(el); return el; };
+const SC = { S1: 'ИУС без ИИ', S2: 'ИУС + ИИ, свой сервер', S3: 'ИУС + ИИ, облачная модель' };
+const COLOR = { S1: 'var(--s1)', S2: 'var(--s2)', S3: 'var(--s3)' };
+
+// вкладки
+document.querySelectorAll('[data-tab]').forEach((b) => b.addEventListener('click', () => {
+  document.querySelectorAll('[data-tab]').forEach((x) => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.panel').forEach((p) => p.classList.toggle('on', p.id === b.dataset.tab));
+  if (b.dataset.tab === 'risk') drawRisks(); if (b.dataset.tab === 'cap') drawCap();
+  history.replaceState(null, '', '#' + b.dataset.tab);
+}));
+
+const LABELS = {
+  'general.tickets_per_day': ['Поток и процесс «как есть»', 'Заявок в рабочий день'],
+  'process_as_is.check': ['Поток и процесс «как есть»', 'Ручная проверка типа и приоритета, мин'],
+  'process_as_is.take': ['Поток и процесс «как есть»', 'Поиск и взятие заявки, мин'],
+  'process_as_is.head_assign': ['Поток и процесс «как есть»', 'Назначение руководителем, мин'],
+  'process_as_is.first_answer': ['Поток и процесс «как есть»', 'Составление первого ответа, мин'],
+  'process_ai.draft_useful': ['Работа с предложениями ИИ', 'Доля полезных черновиков А4'],
+  'process_ai.check_review': ['Работа с предложениями ИИ', 'Проверка предложений А1–А3, мин'],
+  'process_ai.draft_review_ok': ['Работа с предложениями ИИ', 'Правка полезного черновика, мин'],
+  'process_ai.draft_review_bad': ['Работа с предложениями ИИ', 'Отклонение черновика, мин'],
+  'process_ai.head_review': ['Работа с предложениями ИИ', 'Проверка рекомендации руководителем, мин'],
+  'general.discount_rate': ['Деньги и риски проекта', 'Ставка дисконтирования'],
+  'general.dev_overrun': ['Деньги и риски проекта', 'Стоимость разработки к плану'],
+  'general.first_year_effect': ['Деньги и риски проекта', 'Эффект в первый год'],
+  'general.salary_index': ['Деньги и риски проекта', 'Уровень зарплат к рыночному'],
+  'infra.llm_price': ['Модель и сопровождение ИИ', 'Цена облачной модели, ₽ за 1000 токенов'],
+  'infra.llm_tokens': ['Модель и сопровождение ИИ', 'Токенов на черновик'],
+  'infra.gpu': ['Модель и сопровождение ИИ', 'Сервер с GPU, ₽ в месяц'],
+  'ai_ops.ml_fte': ['Модель и сопровождение ИИ', 'Инженер ML, ставки'],
+};
+const PCT = new Set(['process_ai.draft_useful', 'general.discount_rate', 'general.first_year_effect']);
+const MULT = new Set(['general.dev_overrun', 'general.salary_index']);
+const fmtVal = (p, x) => PCT.has(p) ? nf(x * 100, 0) + ' %' : MULT.has(p) ? '×' + nf(x, 2) : x >= 1000 ? nf(x, 0) : Number.isInteger(x) ? nf(x, 0) : nf(x, 2);
+
+let INPUT, BASE, CUR, R, RISKS, CAP = {};
+const tasks = () => INPUT.tasks;
+
+async function load() {
+  const j = (u) => fetch(u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
+  [INPUT, R, RISKS] = await Promise.all([j('web/teo_input.json'), j('teo/results.json'), j('risks/risks.json')]);
+  BASE = INPUT.assumptions; CUR = TEO.clone(BASE);
+  for (const [m, f] of [[1, 'slo_results'], [2, 'slo_x2'], [3, 'slo_x3'], [5, 'slo_stress']]) {
+    try { CAP[m] = await j(`slo/${f}.json`); } catch (e) { /* прогон может отсутствовать */ }
+  }
+  buildSliders(); recalc(); buildPairs(); mcTiles(null); drawRisks(); buildCap();
+  const t = location.hash.slice(1); if (t) { const b = document.querySelector(`[data-tab="${t}"]`); if (b) b.click(); }
+}
+
+// ---------------------------------------------------------------- калькулятор
+function buildSliders() {
+  const box = $('#sliders'); box.innerHTML = '';
+  const groups = {};
+  for (const [path, lo, mode, hi] of TEO.mcInputs(BASE)) {
+    const [g, k] = path.split('.'); const meta = BASE[g][k]; const [group, name] = LABELS[path] || ['Прочее', path];
+    (groups[group] ||= []).push({ path, lo, mode, hi, name, meta });
+  }
+  const ORDER = ['Поток и процесс «как есть»', 'Работа с предложениями ИИ', 'Модель и сопровождение ИИ', 'Деньги и риски проекта'];
+  for (const [group, items] of Object.entries(groups).sort((x, y) => ORDER.indexOf(x[0]) - ORDER.indexOf(y[0]))) {
+    const gEl = document.createElement('div'); gEl.className = 'group';
+    gEl.innerHTML = `<p class="label">${esc(group)}</p>`;
+    for (const it of items) {
+      const step = Number.isInteger(it.mode) && Number.isInteger(it.lo) && Number.isInteger(it.hi) ? Math.max(1, Math.round((it.hi - it.lo) / 200)) : (it.hi - it.lo) / 100;
+      const d = document.createElement('div'); d.className = 'sl';
+      d.innerHTML = `<div class="row"><label class="name" for="sl-${it.path}" title="${esc(it.meta.source || '')}">${esc(it.name)}</label><span class="val" id="v-${it.path}"></span></div>
+        <input type="range" id="sl-${it.path}" min="${it.lo}" max="${it.hi}" step="${step}" value="${it.mode}" aria-describedby="r-${it.path}">
+        <div class="range" id="r-${it.path}"><span>${fmtVal(it.path, it.lo)}</span><span>база ${fmtVal(it.path, it.mode)}</span><span>${fmtVal(it.path, it.hi)}</span></div>`;
+      const input = d.querySelector('input');
+      input.addEventListener('input', () => { const [g, k] = it.path.split('.'); CUR[g][k].value = Number(input.value); recalc(); });
+      gEl.appendChild(d);
+    }
+    box.appendChild(gEl);
+  }
+}
+$('#reset').addEventListener('click', () => { CUR = TEO.clone(BASE); buildSliders(); recalc(); });
+
+function recalc() {
+  for (const [path] of TEO.mcInputs(BASE)) {
+    const [g, k] = path.split('.'); const v = CUR[g][k].value; const el = document.getElementById('v-' + path);
+    el.textContent = fmtVal(path, v); el.classList.toggle('changed', Math.abs(v - BASE[g][k].value) > 1e-12);
+  }
+  const t = tasks();
+  const cf = {}, base = {};
+  for (const s of ['S1', 'S2', 'S3']) { cf[s] = TEO.cashflow(CUR, t, s); base[s] = R.cashflow[s]; }
+  const s0ticket = TEO.operations(CUR, t, 'S0'); const perS0 = (s0ticket.labor + s0ticket.human_review) / s0ticket.tickets;
+  $('#tiles').innerHTML = ['S1', 'S2', 'S3'].map((s) => {
+    const c = cf[s]; const d = c.npv - base[s].npv;
+    return `<div class="tile" style="--c:${COLOR[s]}"><p class="t">${s} · ${SC[s]}</p>
+      <p class="big">${mln(c.npv, 2)} млн ₽</p><span class="delta">NPV за 3 года${Math.abs(d) >= 1 ? ` · ${signed(d)} млн к базе` : ' · базовое значение'}</span>
+      <dl><dt>Окупаемость</dt><dd>${c.dpp_years == null ? 'больше 3 лет' : nf(c.dpp_years, 1) + ' года'}</dd>
+      <dt>Вложения</dt><dd>${mln(c.capex, 2)} млн ₽</dd><dt>TCO за 3 года</dt><dd>${mln(c.tco, 1)} млн ₽</dd>
+      <dt>₽ на заявку</dt><dd>${nf(c.per_ticket, 0)} (S0 — ${nf(perS0, 0)})</dd></dl></div>`;
+  }).join('');
+  const ai3 = TEO.cashflow(CUR, t, 'S3', 'S1'), ai2 = TEO.cashflow(CUR, t, 'S2', 'S1');
+  const need = TEO.s1RequiredBenefit(CUR, t);
+  $('#facts').innerHTML = `<div class="fact"><b>${mln(ai3.npv, 2)} млн ₽</b><span>NPV ИИ-контура с облачной моделью к ИУС без ИИ; со своим сервером — ${mln(ai2.npv, 2)} млн ₽</span></div>
+    <div class="fact"><b>${need > 0 ? mln(need, 2) + ' млн ₽ в год' : 'не нужен'}</b><span>нефинансовый эффект (SLA, штрафы, отток), при котором ИУС без ИИ окупается сама</span></div>
+    <div class="fact"><b>${nf(cf.S3.opex.model / cf.S3.opex.tickets, 2)} ₽</b><span>стоимость вызовов модели на заявку в S3; сервер с GPU в S2 — ${nf(cf.S2.opex.model / cf.S2.opex.tickets, 2)} ₽</span></div>`;
+  drawCF(cf);
+}
+
+function drawCF(cf) {
+  const box = $('#cf-chart'); box.querySelectorAll('svg').forEach((x) => x.remove());
+  const W = 760, H = 300, L = 64, Rr = 150, T = 14, B = 34;
+  const all = Object.values(cf).flatMap((c) => c.cum);
+  let lo = Math.min(0, ...all), hi = Math.max(0, ...all);
+  const pad = (hi - lo) * 0.08; lo -= pad; hi += pad;
+  const x = (i) => L + i / 3 * (W - L - Rr), y = (v) => T + (hi - v) / (hi - lo) * (H - T - B);
+  const svg = SVG('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'Накопленный дисконтированный денежный поток S1–S3 по годам' });
+  const stepM = (hi - lo) / 1e6 > 16 ? 4 : 2;
+  for (let v = Math.ceil(lo / 1e6 / stepM) * stepM; v <= hi / 1e6; v += stepM) {
+    SVG('line', { x1: L, x2: W - Rr, y1: y(v * 1e6), y2: y(v * 1e6), class: v === 0 ? 'zero' : 'ax' }, svg);
+    SVG('text', { x: L - 8, y: y(v * 1e6) + 4, 'text-anchor': 'end' }, svg).textContent = (v < 0 ? '−' : '') + Math.abs(v) + (v === 0 ? '' : '');
+  }
+  SVG('text', { x: 4, y: T + 4 }, svg).textContent = 'млн ₽';
+  for (let i = 0; i <= 3; i++) SVG('text', { x: x(i), y: H - 12, 'text-anchor': 'middle' }, svg).textContent = 'год ' + i;
+  const ends = [];
+  for (const s of ['S1', 'S2', 'S3']) {
+    const pts = cf[s].cum.map((v, i) => `${x(i)},${y(v)}`).join(' ');
+    SVG('polyline', { points: pts, fill: 'none', stroke: COLOR[s], 'stroke-width': 2.5, 'stroke-linejoin': 'round' }, svg);
+    cf[s].cum.forEach((v, i) => SVG('circle', { cx: x(i), cy: y(v), r: 4.5, fill: COLOR[s], stroke: 'var(--surface)', 'stroke-width': 2 }, svg));
+    ends.push({ s, y: y(cf[s].cum[3]) });
+  }
+  ends.sort((a, b) => a.y - b.y); for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 16) ends[i].y = ends[i - 1].y + 16;
+  for (const e of ends) { const t = SVG('text', { x: W - Rr + 10, y: e.y + 4 }, svg); t.textContent = `${e.s} ${mln(cf[e.s].npv, 1)}`; t.style.fill = 'var(--fg)'; t.style.fontWeight = 700; }
+  const cross = SVG('line', { y1: T, y2: H - B, stroke: 'var(--muted)', 'stroke-dasharray': '3 3', visibility: 'hidden' }, svg);
+  const hit = SVG('rect', { x: L - 20, y: 0, width: W - L - Rr + 40, height: H, fill: 'transparent' }, svg);
+  const tip = box.querySelector('.tip');
+  hit.addEventListener('mousemove', (ev) => {
+    const r = svg.getBoundingClientRect(); const px = (ev.clientX - r.left) / r.width * W;
+    const i = Math.max(0, Math.min(3, Math.round((px - L) / (W - L - Rr) * 3)));
+    cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('visibility', 'visible');
+    tip.innerHTML = `<b>Год ${i}</b><br>` + ['S1', 'S2', 'S3'].map((s) => `<span class="sw" style="background:${COLOR[s]}"></span>${s}: ${mln(cf[s].cum[i], 2)} млн ₽ · поток ${mln(cf[s].flows[i], 2)}`).join('<br>');
+    tip.style.display = 'block'; const br = box.getBoundingClientRect();
+    tip.style.left = Math.min(br.width - tip.offsetWidth - 4, (x(i) / W) * br.width + 12) + 'px'; tip.style.top = '8px';
+  });
+  hit.addEventListener('mouseleave', () => { tip.style.display = 'none'; cross.setAttribute('visibility', 'hidden'); });
+  box.appendChild(svg);
+  $('#cf-legend').innerHTML = ['S1', 'S2', 'S3'].map((s) => `<span><i style="background:${COLOR[s]}"></i>${s} · ${SC[s]}</span>`).join('');
+}
+
+// ---------------------------------------------------------------- Монте-Карло
+const PAIRS = { 'S3/S0': 'S3 к «как есть»', 'S2/S0': 'S2 к «как есть»', 'S1/S0': 'S1 к «как есть»', 'S3/S1': 'ИИ-контур S3 к S1', 'S2/S1': 'ИИ-контур S2 к S1' };
+let PAIR = 'S3/S0', LAST = null, RUNNING = false;
+function buildPairs() {
+  $('#pairs').innerHTML = Object.entries(PAIRS).map(([k, v]) => `<button type="button" data-pair="${k}" aria-pressed="${k === PAIR}">${v}</button>`).join(' ');
+  document.querySelectorAll('[data-pair]').forEach((b) => b.addEventListener('click', () => {
+    PAIR = b.dataset.pair; document.querySelectorAll('[data-pair]').forEach((x) => x.setAttribute('aria-pressed', x === b));
+    if (LAST) { drawHist(LAST.npv[PAIR], LAST.done, LAST.runs); mcTiles(LAST); }
+  }));
+}
+$('#seed-rand').addEventListener('click', () => { $('#seed').value = Math.floor(Math.random() * 1e6); });
+function atBase() { return TEO.mcInputs(BASE).every(([p]) => { const [g, k] = p.split('.'); return CUR[g][k].value === BASE[g][k].value; }); }
+$('#run').addEventListener('click', async () => {
+  if (RUNNING) return; RUNNING = true; $('#run').disabled = true;
+  const runs = Number($('#runs').value), seed = Number($('#seed').value) || 0;
+  const snapshot = TEO.clone(CUR); const base = atBase();
+  const t0 = performance.now();
+  const res = await TEO.monteCarlo(snapshot, tasks(), { runs, seed, chunk: 200, onChunk: (done, npv) => {
+    $('#bar').style.width = (done / runs * 100) + '%';
+    LAST = { npv, done, runs, seed, base, partial: done < runs };
+    if (done % 1000 < 200 || done === runs) { drawHist(npv[PAIR], done, runs); mcTiles(LAST); }
+  } });
+  LAST = { npv: res.npv, done: runs, runs, seed, base, ms: performance.now() - t0 };
+  drawHist(res.npv[PAIR], runs, runs); mcTiles(LAST);
+  RUNNING = false; $('#run').disabled = false;
+});
+function mcTiles(st) {
+  if (!st) { $('#mc-tiles').innerHTML = ['P(NPV > 0)', 'P5', 'Медиана', 'P95'].map((t) => `<div class="tile" style="--c:var(--line)"><p class="t">${t}</p><p class="big">—</p></div>`).join(''); return; }
+  const s = TEO.summary(st.npv[PAIR]);
+  $('#mc-tiles').innerHTML = [['Доля прогонов с NPV > 0', nf(s.p_positive * 100, 1) + ' %'], ['P5 — 5 % хуже', mln(s.p5) + ' млн'], ['Медиана', mln(s.p50) + ' млн'], ['P95 — 5 % лучше', mln(s.p95) + ' млн']]
+    .map(([t, v]) => `<div class="tile" style="--c:var(--accent)"><p class="t">${t}</p><p class="big">${v}</p></div>`).join('');
+  let note = `${nf(st.done)} из ${nf(st.runs)} прогонов · начальное значение ${st.seed}`;
+  if (!st.partial && st.done === st.runs) {
+    note += st.ms ? ` · ${nf(st.ms / 1000, 1)} с в браузере` : '';
+    const ref = R.monte_carlo.pairs[PAIR];
+    if (st.base && st.seed === R.monte_carlo.seed && st.runs === R.monte_carlo.runs) {
+      const same = ['p5', 'p50', 'p95', 'mean', 'p_positive'].every((k) => s[k] === ref[k]);
+      note += same ? ` · <span class="match">✓ совпадает с Python и листом Excel «Монте-Карло» до рубля</span>` : ` · <span class="err">расхождение с results.json</span>`;
+    } else if (!st.base) note += ' · допущения изменены в калькуляторе: распределения построены вокруг новых значений';
+  }
+  $('#mc-note').innerHTML = note;
+}
+function drawHist(xs, done, runs) {
+  const box = $('#mc-chart'); box.querySelectorAll('svg').forEach((x) => x.remove());
+  if (!xs.length) return;
+  const W = 900, H = 300, L = 56, Rr = 16, T = 26, B = 40, BINS = 40;
+  const s = TEO.summary(xs);
+  let lo = Math.min(s.min, 0), hi = Math.max(s.max, 0); const step = (hi - lo) / BINS || 1;
+  const counts = new Array(BINS).fill(0); for (const v of xs) counts[Math.min(BINS - 1, Math.floor((v - lo) / step))]++;
+  const peak = Math.max(...counts);
+  const x = (v) => L + (v - lo) / (hi - lo) * (W - L - Rr), yh = (c) => (H - T - B) * c / peak;
+  const svg = SVG('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': `Распределение NPV, ${PAIRS[PAIR]}` });
+  const tickStep = (hi - lo) / 1e6 > 24 ? 4e6 : 2e6;
+  for (let v = Math.ceil(lo / tickStep) * tickStep; v <= hi; v += tickStep) {
+    SVG('line', { x1: x(v), x2: x(v), y1: T, y2: H - B, class: 'ax' }, svg);
+    SVG('text', { x: x(v), y: H - B + 18, 'text-anchor': 'middle' }, svg).textContent = (v < 0 ? '−' : '') + nf(Math.abs(v) / 1e6, 0);
+  }
+  SVG('text', { x: (L + W - Rr) / 2, y: H - 6, 'text-anchor': 'middle' }, svg).textContent = 'NPV за 3 года, млн ₽';
+  const tip = box.querySelector('.tip');
+  counts.forEach((c, i) => {
+    const a = lo + i * step, b = a + step; const h = yh(c);
+    const fill = b <= 0 ? 'var(--loss)' : a >= 0 ? 'var(--gain)' : 'var(--mid)';
+    const r = SVG('rect', { x: x(a) + 1, y: H - B - h, width: Math.max(0, x(b) - x(a) - 2), height: h, rx: 2, fill }, svg);
+    const hitR = SVG('rect', { x: x(a), y: T, width: x(b) - x(a), height: H - T - B, fill: 'transparent' }, svg);
+    hitR.addEventListener('mousemove', (ev) => {
+      tip.innerHTML = `<b>${mln(a, 1)} … ${mln(b, 1)} млн ₽</b><br>${nf(c)} прогонов · ${nf(c / xs.length * 100, 1)} %`;
+      tip.style.display = 'block'; const br = box.getBoundingClientRect();
+      tip.style.left = Math.min(br.width - tip.offsetWidth - 4, ev.clientX - br.left + 12) + 'px'; tip.style.top = '6px'; r.style.opacity = 0.75;
+    });
+    hitR.addEventListener('mouseleave', () => { tip.style.display = 'none'; r.style.opacity = 1; });
+  });
+  SVG('line', { x1: x(0), x2: x(0), y1: T - 6, y2: H - B, stroke: 'var(--fg)', 'stroke-width': 2 }, svg);
+  [['p5', 'P5'], ['p50', 'медиана'], ['p95', 'P95']].forEach(([k, name], j) => {
+    SVG('line', { x1: x(s[k]), x2: x(s[k]), y1: T, y2: H - B, stroke: 'var(--warm)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4' }, svg);
+    const t = SVG('text', { x: x(s[k]) + 5, y: T - 8 + (j === 1 ? 0 : 0), 'text-anchor': 'start' }, svg); t.textContent = `${name} ${mln(s[k], 1)}`; t.style.fill = 'var(--fg)';
+  });
+  box.appendChild(svg);
+}
+
+// ---------------------------------------------------------------- карта рисков
+let WHEN = 'before', SEL = null;
+const zone = (sc) => sc <= 4 ? ['var(--z1)', 'низкий'] : sc <= 9 ? ['var(--z2)', 'средний'] : sc <= 15 ? ['var(--z3)', 'высокий'] : ['var(--z4)', 'критический'];
+document.querySelectorAll('[data-when]').forEach((b) => b.addEventListener('click', () => setWhen(b.dataset.when)));
+function setWhen(w) { WHEN = w; document.querySelectorAll('[data-when]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.when === w)); placeBubbles(); }
+$('#play').addEventListener('click', () => { setWhen('before'); setTimeout(() => setWhen('after'), 900); });
+let RG = null;
+const RW = 560, RH = 520, RL = 70, RT = 16, CELL = 92;
+function cellXY(p, i) { return [RL + (i - 1) * CELL, RT + (5 - p) * CELL]; }
+function drawRisks() {
+  const box = $('#risk-chart'); if (box.querySelector('svg')) { placeBubbles(); return; }
+  const svg = SVG('svg', { viewBox: `0 0 ${RW} ${RH}`, role: 'img', 'aria-label': 'Карта рисков: вероятность и ущерб' });
+  for (let p = 1; p <= 5; p++) for (let i = 1; i <= 5; i++) {
+    const [x, y] = cellXY(p, i);
+    SVG('rect', { x: x + 1, y: y + 1, width: CELL - 2, height: CELL - 2, rx: 6, fill: zone(p * i)[0] }, svg);
+    const t = SVG('text', { x: x + CELL - 8, y: y + 16, 'text-anchor': 'end' }, svg); t.textContent = p * i;
+  }
+  for (let k = 1; k <= 5; k++) {
+    SVG('text', { x: RL + (k - 0.5) * CELL, y: RT + 5 * CELL + 18, 'text-anchor': 'middle' }, svg).textContent = k;
+    SVG('text', { x: RL - 12, y: RT + (5 - k + 0.5) * CELL + 4, 'text-anchor': 'end' }, svg).textContent = k;
+  }
+  SVG('text', { x: RL + 2.5 * CELL, y: RH - 4, 'text-anchor': 'middle' }, svg).textContent = 'ущерб →';
+  const vt = SVG('text', { x: 14, y: RT + 2.5 * CELL, 'text-anchor': 'middle', transform: `rotate(-90 14 ${RT + 2.5 * CELL})` }, svg); vt.textContent = 'вероятность →';
+  RG = SVG('g', {}, svg);
+  const tip = box.querySelector('.tip');
+  RISKS.forEach((r) => {
+    const g = SVG('g', { class: 'bubble', tabindex: 0, role: 'button', 'aria-label': `${r.id} ${r.risk}` }, RG);
+    g.dataset.id = r.id;
+    SVG('circle', { r: 13, fill: 'var(--accent)' }, g);
+    SVG('text', { y: 4 }, g).textContent = r.id.replace('Р-', '');
+    g.addEventListener('click', () => selectRisk(r.id));
+    g.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); selectRisk(r.id); } });
+    g.addEventListener('mousemove', (ev) => { tip.innerHTML = `<b>${esc(r.id)}</b> ${esc(r.risk.length > 60 ? r.risk.slice(0, 58) + '…' : r.risk)}<br>до мер ${r.before[0] * r.before[1]} → после ${r.after[0] * r.after[1]}`; tip.style.display = 'block'; const br = box.getBoundingClientRect(); tip.style.left = Math.min(br.width - tip.offsetWidth - 4, ev.clientX - br.left + 14) + 'px'; tip.style.top = (ev.clientY - br.top + 14) + 'px'; });
+    g.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+  });
+  box.appendChild(svg);
+  $('#risklist').innerHTML = RISKS.map((r) => `<button type="button" data-risk="${r.id}">${r.id}</button>`).join('');
+  document.querySelectorAll('[data-risk]').forEach((b) => b.addEventListener('click', () => selectRisk(b.dataset.risk)));
+  placeBubbles();
+}
+function placeBubbles() {
+  if (!RG) return;
+  const slots = {};
+  RISKS.forEach((r) => {
+    const [p, i] = r[WHEN]; const key = p + ':' + i; const n = (slots[key] = (slots[key] || 0) + 1) - 1;
+    const [x, y] = cellXY(p, i);
+    const cx = x + 19 + (n % 3) * 28, cy = y + 36 + Math.floor(n / 3) * 29;
+    const g = RG.querySelector(`[data-id="${r.id}"]`);
+    g.style.transform = `translate(${cx}px, ${cy}px)`;
+    g.querySelector('circle').setAttribute('fill', WHEN === 'before' ? 'var(--s3)' : 'var(--s1)');
+  });
+}
+function selectRisk(id) {
+  SEL = id; const r = RISKS.find((x) => x.id === id);
+  RG.querySelectorAll('.bubble').forEach((g) => g.classList.toggle('sel', g.dataset.id === id));
+  document.querySelectorAll('[data-risk]').forEach((x) => x.setAttribute('aria-pressed', x.dataset.risk === id));
+  const b = r.before[0] * r.before[1], a = r.after[0] * r.after[1];
+  $('#risk-det').innerHTML = `<p class="label">${esc(r.id)} · ${esc(r.category)}</p><h2>${esc(r.risk)}</h2>
+    <p class="score">${b} (${zone(b)[1]}) → ${a} (${zone(a)[1]})</p>
+    <dl><dt>Map — источник</dt><dd>${esc(r.map)}</dd><dt>Measure — как измеряется</dt><dd>${esc(r.measure)}</dd>
+    <dt>Manage — меры</dt><dd>${esc(r.manage)}</dd><dt>Основание оценки после мер</dt><dd>${esc(r.evidence)}</dd>
+    <dt>Подкатегории NIST AI RMF</dt><dd>${esc(r.nist.join(', '))}</dd><dt>NIST AI 600-1</dt><dd>${esc(r.gai)}</dd>
+    <dt>Владелец · индикатор</dt><dd>${esc(r.owner)} · ${esc(r.kri)}</dd></dl>`;
+}
+
+// ---------------------------------------------------------------- запас по нагрузке
+const CAPKEYS = [['register_p95_s', 'Регистрация и очередь, p95'], ['report_year_max_s', 'Отчёт за год'], ['card_p95_s', 'Карточка заявки, p95'], ['proposals_p95_s', 'Предложения А1–А4, p95'], ['notify_p95_s', 'Уведомление, p95']];
+let MULTX = 1;
+function buildCap() {
+  const ms = Object.keys(CAP).map(Number).sort((a, b) => a - b);
+  $('#cap-btns').innerHTML = ms.map((m) => `<button type="button" data-mult="${m}" aria-pressed="${m === MULTX}">×${m} · раз в ${nf(CAP[m].run.think_s, 1)} с</button>`).join('') + ' <button type="button" class="primary" id="cap-play">Нарастить нагрузку</button>';
+  $('#cap-play').addEventListener('click', () => ms.forEach((m, i) => setTimeout(() => document.querySelector(`[data-mult="${m}"]`).click(), i * 1300)));
+  document.querySelectorAll('[data-mult]').forEach((b) => b.addEventListener('click', () => { MULTX = Number(b.dataset.mult); document.querySelectorAll('[data-mult]').forEach((x) => x.setAttribute('aria-pressed', x === b)); drawCap(); }));
+  const box = $('#cap-chart');
+  const W = 900, H = 40 + CAPKEYS.length * 54, L = 230, Rr = 120, MAX = 300;
+  const svg = SVG('svg', { viewBox: `0 0 ${W} ${H}`, role: 'img', 'aria-label': 'SLI в процентах от цели SLO' });
+  const x = (pct) => L + Math.min(pct, MAX) / MAX * (W - L - Rr);
+  for (const p of [0, 50, 100, 150, 200, 250, 300]) {
+    SVG('line', { x1: x(p), x2: x(p), y1: 10, y2: H - 24, class: p === 100 ? 'zero' : 'ax' }, svg);
+    SVG('text', { x: x(p), y: H - 6, 'text-anchor': 'middle' }, svg).textContent = p + ' %';
+  }
+  const lt = SVG('text', { x: x(100) + 6, y: 20 }, svg); lt.textContent = 'цель SLO'; lt.style.fill = 'var(--loss)';
+  CAPKEYS.forEach(([k, name], i) => {
+    const y = 30 + i * 54;
+    SVG('text', { x: L - 12, y: y + 18, 'text-anchor': 'end' }, svg).textContent = name;
+    SVG('rect', { x: L, y: y + 4, width: 0, height: 22, rx: 4, class: 'bar', id: 'cb-' + k }, svg);
+    SVG('text', { x: L, y: y + 20, id: 'ct-' + k }, svg);
+  });
+  box.appendChild(svg); drawCap();
+}
+function drawCap() {
+  if (!CAP[MULTX]) return;
+  const run = CAP[MULTX]; const by = Object.fromEntries(run.slo.map((r) => [r.key, r]));
+  const W = 900, L = 230, Rr = 120, MAX = 300; const x = (pct) => L + Math.min(pct, MAX) / MAX * (W - L - Rr);
+  CAPKEYS.forEach(([k]) => {
+    const r = by[k]; const pct = r.value / r.target * 100; const bar = document.getElementById('cb-' + k);
+    bar.setAttribute('width', Math.max(2, x(pct) - L)); bar.setAttribute('fill', r.met ? 'var(--s1)' : 'var(--loss)');
+    const t = document.getElementById('ct-' + k); t.setAttribute('x', x(pct) + 8);
+    t.textContent = `${nf(r.value, r.value < 0.1 ? 3 : 2)} с из ${nf(r.target, r.target % 1 ? 1 : 0)} с${r.met ? '' : ' — выше цели'}`; t.style.fill = 'var(--fg)';
+  });
+  const met = run.slo.filter((r) => r.met).length;
+  $('#cap-facts').innerHTML = `<div class="fact"><b>${met} из ${run.slo.length}</b><span>SLO выполняется</span></div>
+    <div class="fact"><b>${nf(run.requests)}</b><span>запросов за 10 минут; ответов 5xx — ${nf(run.errors_5xx)}</span></div>
+    <div class="fact"><b>${nf(by.availability.value * 100, 2)} %</b><span>доступность (цель 99,5 %)</span></div>`;
+}
+
+load().catch((e) => { document.querySelector('.wrap').insertAdjacentHTML('beforeend', `<p class="err">Не удалось загрузить данные модели (${esc(e.message)}). Страница работает с GitHub Pages или локального веб-сервера.</p>`); });
+</script>
+</body>
+</html>

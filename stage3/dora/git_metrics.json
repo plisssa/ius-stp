@@ -1,0 +1,433 @@
+{
+ "rule": "исправ(?!ленн)|правк|убран|приведен|приведён|приведены|^Delete|без забегания|повтор|отдельное сообщение|принимать запросы",
+ "stages": {
+  "Этап 1": {
+   "commits": 20,
+   "active_days": 4,
+   "per_day": 5.0,
+   "rework": 6,
+   "rework_share": 0.3,
+   "added": 6419,
+   "deleted": 1416,
+   "deleted_to_added": 0.22
+  },
+  "Этап 2": {
+   "commits": 25,
+   "active_days": 6,
+   "per_day": 4.2,
+   "rework": 11,
+   "rework_share": 0.44,
+   "added": 5411,
+   "deleted": 1112,
+   "deleted_to_added": 0.21
+  },
+  "Этап 3": {
+   "commits": 2,
+   "active_days": 1,
+   "per_day": 2.0,
+   "rework": 0,
+   "rework_share": 0.0,
+   "added": 1592,
+   "deleted": 63,
+   "deleted_to_added": 0.04
+  }
+ },
+ "total": {
+  "commits": 47,
+  "active_days": 11,
+  "per_day": 4.3,
+  "rework": 17,
+  "rework_share": 0.362,
+  "added": 13422,
+  "deleted": 2591,
+  "deleted_to_added": 0.19
+ },
+ "commits": [
+  {
+   "hash": "836ad06",
+   "date": "2026-11-06",
+   "subject": "Этап 1: черновики модели процесса, требований, EARS, constitution и матрицы трассируемости",
+   "rework": false,
+   "added": 1596,
+   "deleted": 0
+  },
+  {
+   "hash": "958b544",
+   "date": "2026-11-06",
+   "subject": "Spec Kit: конституция и спецификация 001-stp-ticket-processing (G3)",
+   "rework": false,
+   "added": 2886,
+   "deleted": 27
+  },
+  {
+   "hash": "bf61191",
+   "date": "2026-11-06",
+   "subject": "Spec Kit: план 001-stp-ticket-processing — research, модель данных, контракты, quickstart (G4)",
+   "rework": false,
+   "added": 854,
+   "deleted": 0
+  },
+  {
+   "hash": "ab04cc0",
+   "date": "2026-11-06",
+   "subject": "Spec Kit: задачи 001-stp-ticket-processing и итоговая матрица трассируемости (G5)",
+   "rework": false,
+   "added": 351,
+   "deleted": 36
+  },
+  {
+   "hash": "39f2c7e",
+   "date": "2026-11-06",
+   "subject": "Отчёт по этапу 1 (ГОСТ 7.32-2017): docx и pdf",
+   "rework": false,
+   "added": 1,
+   "deleted": 0
+  },
+  {
+   "hash": "f659423",
+   "date": "2026-11-07",
+   "subject": "Этап 1: G1, RPO 1 ч, UML-диаграмма вариантов использования, схемы в README, обновлённый отчёт",
+   "rework": false,
+   "added": 104,
+   "deleted": 27
+  },
+  {
+   "hash": "3c9df33",
+   "date": "2026-11-07",
+   "subject": "Этап 1: G2 пройден, конституция 1.0.0, модель сохранена в Camunda Modeler, обновлённый отчёт",
+   "rework": false,
+   "added": 19,
+   "deleted": 18
+  },
+  {
+   "hash": "72a8ddf",
+   "date": "2026-11-07",
+   "subject": "Этап 1: правка формулировок, журнал SDD-цикла, удалены внутренние файлы",
+   "rework": true,
+   "added": 169,
+   "deleted": 282
+  },
+  {
+   "hash": "7661542",
+   "date": "2026-11-07",
+   "subject": "Delete specs/001-stp-ticket-processing/quickstart.md",
+   "rework": true,
+   "added": 0,
+   "deleted": 43
+  },
+  {
+   "hash": "677d3e2",
+   "date": "2026-11-07",
+   "subject": "Delete specs/001-stp-ticket-processing/research.md",
+   "rework": true,
+   "added": 0,
+   "deleted": 93
+  },
+  {
+   "hash": "75caa50",
+   "date": "2026-11-08",
+   "subject": "Этап 1: план без забегания в этап 2, краткий отчёт",
+   "rework": true,
+   "added": 325,
+   "deleted": 843
+  },
+  {
+   "hash": "43724d9",
+   "date": "2026-11-08",
+   "subject": "Этап 1: убраны пометки статуса и дат утверждения",
+   "rework": true,
+   "added": 23,
+   "deleted": 25
+  },
+  {
+   "hash": "6a99e91",
+   "date": "2026-11-08",
+   "subject": "Этап 1: исполнители — Е. Пузырёва, М. Корнева, В. Веселовский",
+   "rework": false,
+   "added": 12,
+   "deleted": 10
+  },
+  {
+   "hash": "aee7d70",
+   "date": "2026-11-08",
+   "subject": "Этап 1: журнал в двух папках, пример журнала ИИ-ассистента",
+   "rework": false,
+   "added": 40,
+   "deleted": 3
+  },
+  {
+   "hash": "43981b6",
+   "date": "2026-11-08",
+   "subject": "Этап 1: названия в модели без служебных пометок, картинки модели выгружены заново",
+   "rework": false,
+   "added": 6,
+   "deleted": 5
+  },
+  {
+   "hash": "c140e08",
+   "date": "2026-11-11",
+   "subject": "Этап 1: видно, кто что сделал — README и отчёты",
+   "rework": false,
+   "added": 8,
+   "deleted": 0
+  },
+  {
+   "hash": "54ddb86",
+   "date": "2026-11-11",
+   "subject": "README: схему процесса можно открыть целиком и посмотреть по частям",
+   "rework": false,
+   "added": 22,
+   "deleted": 2
+  },
+  {
+   "hash": "3d3af02",
+   "date": "2026-11-11",
+   "subject": "README: убрана подсказка под схемой процесса",
+   "rework": true,
+   "added": 0,
+   "deleted": 2
+  },
+  {
+   "hash": "e8ebb33",
+   "date": "2026-11-11",
+   "subject": "Интерактивная модель процесса на GitHub Pages",
+   "rework": false,
+   "added": 3,
+   "deleted": 0
+  },
+  {
+   "hash": "2d13b94",
+   "date": "2026-11-11",
+   "subject": "Отчёты: ссылка на интерактивную модель процесса (GitHub Pages)",
+   "rework": false,
+   "added": 0,
+   "deleted": 0
+  },
+  {
+   "hash": "672600e",
+   "date": "2026-11-22",
+   "subject": "Этап 2: архитектура, рабочее место инженера и русскоязычные обращения",
+   "rework": false,
+   "added": 730,
+   "deleted": 0
+  },
+  {
+   "hash": "6f571ff",
+   "date": "2026-11-27",
+   "subject": "Этап 2: статусы и сроки SLA по кейсу, общий сервер в Docker",
+   "rework": false,
+   "added": 460,
+   "deleted": 37
+  },
+  {
+   "hash": "0926a51",
+   "date": "2026-11-27",
+   "subject": "Этап 2: отчёт по образцу этапа 1, схемы и макеты; README — обзор всех этапов",
+   "rework": false,
+   "added": 187,
+   "deleted": 79
+  },
+  {
+   "hash": "14ef860",
+   "date": "2026-11-27",
+   "subject": "Этап 2: презентация по образцу этапа 1 (19 слайдов, разделы по докладчикам)",
+   "rework": false,
+   "added": 1,
+   "deleted": 1
+  },
+  {
+   "hash": "b99a64d",
+   "date": "2026-11-27",
+   "subject": "Этап 2: учебный сервис — портал клиента, контроль SLA, отчёты, классификатор, Hugging Face Spaces",
+   "rework": false,
+   "added": 1834,
+   "deleted": 384
+  },
+  {
+   "hash": "5a4cddd",
+   "date": "2026-11-27",
+   "subject": "Этап 2: запуск общего сервиса в GitHub Codespaces",
+   "rework": false,
+   "added": 48,
+   "deleted": 26
+  },
+  {
+   "hash": "28241cf",
+   "date": "2026-11-27",
+   "subject": "Этап 2: общий стенд — одна учётная запись admin / admin",
+   "rework": false,
+   "added": 22,
+   "deleted": 13
+  },
+  {
+   "hash": "d91a0f7",
+   "date": "2026-11-27",
+   "subject": "Этап 2: исправлен вход — форма больше не перерисовывается",
+   "rework": true,
+   "added": 2,
+   "deleted": 1
+  },
+  {
+   "hash": "494d961",
+   "date": "2026-11-28",
+   "subject": "Этап 2: новый интерфейс — понятно, где заявка, где предложение ИИ",
+   "rework": false,
+   "added": 465,
+   "deleted": 205
+  },
+  {
+   "hash": "3fcc58c",
+   "date": "2026-11-28",
+   "subject": "Codespaces: скрипт проверяет, что сервис отвечает, и показывает журнал при ошибке",
+   "rework": false,
+   "added": 12,
+   "deleted": 2
+  },
+  {
+   "hash": "37d5ee4",
+   "date": "2026-11-28",
+   "subject": "Вход: отдельное сообщение, если пароль принят, но браузер не сохранил cookie",
+   "rework": true,
+   "added": 5,
+   "deleted": 2
+  },
+  {
+   "hash": "bb2d9fd",
+   "date": "2026-11-28",
+   "subject": "Вход за прокси Codespaces: принимать запросы своей страницы по Sec-Fetch-Site",
+   "rework": true,
+   "added": 6,
+   "deleted": 1
+  },
+  {
+   "hash": "c84f6e9",
+   "date": "2026-11-28",
+   "subject": "Этап 2: отчёт и слайды приведены к текущему сервису",
+   "rework": true,
+   "added": 5,
+   "deleted": 2
+  },
+  {
+   "hash": "49e60d7",
+   "date": "2026-11-28",
+   "subject": "Этап 2: отчёт и слайды по пунктам задания, разделение по исполнителям как в этапе 1",
+   "rework": false,
+   "added": 3,
+   "deleted": 3
+  },
+  {
+   "hash": "05607d9",
+   "date": "2026-11-28",
+   "subject": "Этап 2: схемы модулей и последовательности, взвешенная оценка, трудоёмкость, замер А4, страница этапа, T085",
+   "rework": false,
+   "added": 209,
+   "deleted": 71
+  },
+  {
+   "hash": "133fafb",
+   "date": "2026-11-29",
+   "subject": "README: убран раздел «Главное правило проекта»",
+   "rework": true,
+   "added": 0,
+   "deleted": 4
+  },
+  {
+   "hash": "d70b5ab",
+   "date": "2026-11-29",
+   "subject": "Сервис: демо-история заявок, письма клиенту, имитация ответа клиента, переход на главную, ASM-02",
+   "rework": false,
+   "added": 360,
+   "deleted": 30
+  },
+  {
+   "hash": "31d9ea2",
+   "date": "2026-11-29",
+   "subject": "Сервис: черновик ИИ для следующих ответов, рекомендация «ручная диагностика», убран вывод null",
+   "rework": true,
+   "added": 82,
+   "deleted": 44
+  },
+  {
+   "hash": "1a6e981",
+   "date": "2026-12-04",
+   "subject": "Этап 2: отчёт и слайды приведены к сервису от 29.11, новые снимки экрана",
+   "rework": true,
+   "added": 5,
+   "deleted": 4
+  },
+  {
+   "hash": "683c15a",
+   "date": "2026-12-07",
+   "subject": "Этап 2: А2 проверено по ИИ-02, обоснование R9 для proposal.save, нейтральный журнал",
+   "rework": false,
+   "added": 98,
+   "deleted": 43
+  },
+  {
+   "hash": "06980dc",
+   "date": "2026-12-07",
+   "subject": "Журнал этапа 1: убраны формулировки о принятии и утверждении",
+   "rework": true,
+   "added": 16,
+   "deleted": 16
+  },
+  {
+   "hash": "cae83b3",
+   "date": "2026-12-07",
+   "subject": "Этап 2: А2 с правилами приоритизации P1–P4 и обоснованием, выборка с исправленным приоритетом, ИИ-02 выполнено",
+   "rework": false,
+   "added": 133,
+   "deleted": 50
+  },
+  {
+   "hash": "b03774e",
+   "date": "2026-12-07",
+   "subject": "Codespaces: сборка app и tools по очереди, повтор после очистки кеша",
+   "rework": true,
+   "added": 10,
+   "deleted": 1
+  },
+  {
+   "hash": "5b0fd87",
+   "date": "2026-12-07",
+   "subject": "Отчёты этапа 1: убраны формулировки о принятии и утверждении",
+   "rework": true,
+   "added": 0,
+   "deleted": 0
+  },
+  {
+   "hash": "a22d2b7",
+   "date": "2026-12-07",
+   "subject": "Этап 2: сервис приведён к требованиям этапа 1 — А1–А4 с обоснованием, А3 и MCP-STAFF, маскирование, порог и выключатели, мониторинг, EARS-08/09/13; замер А4 на 242 заявках",
+   "rework": true,
+   "added": 718,
+   "deleted": 93
+  },
+  {
+   "hash": "0fb5c90",
+   "date": "2026-12-11",
+   "subject": "Этап 3: наблюдаемость, контроль дрейфа и шаблонный режим, индексы и отчёт агрегатами SQL; спецификация дополнена по реализации (FR-028–FR-033, SC-010, SC-011, T087–T094)",
+   "rework": false,
+   "added": 528,
+   "deleted": 57
+  },
+  {
+   "hash": "c4953fd",
+   "date": "2026-12-11",
+   "subject": "Этап 3: ТЭО — модель и Excel, замер SLO под нагрузкой и стресс-прогон, карта рисков NIST AI RMF, журнал G11–G13, отчёт, слайды, страница этапа",
+   "rework": false,
+   "added": 1064,
+   "deleted": 6
+  }
+ ],
+ "stages_1_2": {
+  "commits": 45,
+  "active_days": 10,
+  "per_day": 4.5,
+  "rework": 17,
+  "rework_share": 0.378,
+  "added": 11830,
+  "deleted": 2528,
+  "deleted_to_added": 0.21
+ }
+}

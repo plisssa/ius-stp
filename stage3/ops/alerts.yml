@@ -1,0 +1,112 @@
+# Правила записи и оповещений Prometheus для целевой установки ИУС СТП (план эксплуатации, отчёт этапа 3, подраздел 2.4).
+# Метрики отдаёт /metrics учебного сервиса (stage2/observe.py, stage2/app.py) — имена и метки совпадают.
+# SLO доступности 99,5 % (НФТ-01): бюджет ошибок 0,5 % запросов за 30 дней. Оповещения по скорости расхода бюджета
+# (burn rate) в двух окнах — по методике Google SRE: быстрый расход 14,4× за 1 ч (2 % бюджета) — вызов дежурного,
+# медленный 6× за 6 ч (5 % бюджета) — задача в очередь администратора.
+# Действия по каждому оповещению — stage3/ops/runbook.md (раздел совпадает с меткой runbook).
+groups:
+  - name: stp-slo-recording
+    rules:
+      - record: stp:errors:ratio_rate5m
+        expr: sum(rate(stp_http_requests_total{code=~"5.."}[5m])) / sum(rate(stp_http_requests_total[5m]))
+      - record: stp:errors:ratio_rate30m
+        expr: sum(rate(stp_http_requests_total{code=~"5.."}[30m])) / sum(rate(stp_http_requests_total[30m]))
+      - record: stp:errors:ratio_rate1h
+        expr: sum(rate(stp_http_requests_total{code=~"5.."}[1h])) / sum(rate(stp_http_requests_total[1h]))
+      - record: stp:errors:ratio_rate6h
+        expr: sum(rate(stp_http_requests_total{code=~"5.."}[6h])) / sum(rate(stp_http_requests_total[6h]))
+      - record: stp:latency:p95_15m
+        expr: histogram_quantile(0.95, sum by (route, le) (rate(stp_http_request_duration_seconds_bucket[15m])))
+      - record: stp:latency:p99_15m
+        expr: histogram_quantile(0.99, sum by (route, le) (rate(stp_http_request_duration_seconds_bucket[15m])))
+      - record: stp:llm_fail:ratio_rate1h
+        expr: sum(rate(stp_llm_calls_total{result="fail"}[1h])) / sum(rate(stp_llm_calls_total[1h]))
+      - record: stp:llm_cost_per_ticket:1d
+        expr: increase(stp_llm_cost_rub_total[1d]) / increase(stp_http_requests_total{route="/api/tickets",method="POST",code="200"}[1d])
+
+  - name: stp-slo-alerts
+    rules:
+      - alert: STPErrorBudgetFastBurn
+        expr: stp:errors:ratio_rate1h > (14.4 * 0.005) and stp:errors:ratio_rate5m > (14.4 * 0.005)
+        for: 2m
+        labels: {severity: page, slo: "НФТ-01", runbook: "budget"}
+        annotations:
+          summary: "Быстрый расход бюджета ошибок: за час израсходовано больше 2 % месячного бюджета"
+      - alert: STPErrorBudgetSlowBurn
+        expr: stp:errors:ratio_rate6h > (6 * 0.005) and stp:errors:ratio_rate30m > (6 * 0.005)
+        for: 15m
+        labels: {severity: ticket, slo: "НФТ-01", runbook: "budget"}
+        annotations:
+          summary: "Медленный расход бюджета ошибок: за 6 часов израсходовано больше 5 % месячного бюджета"
+      - alert: STPDown
+        expr: up{job="stp"} == 0
+        for: 2m
+        labels: {severity: page, slo: "НФТ-01", runbook: "down"}
+        annotations:
+          summary: "Экземпляр приложения не отвечает на /metrics и /api/health"
+      - alert: STPRegistrationOrQueueSlow
+        expr: stp:latency:p95_15m{route="/api/tickets"} > 2
+        for: 15m
+        labels: {severity: ticket, slo: "НФТ-03", runbook: "latency"}
+        annotations:
+          summary: "95-й перцентиль регистрации и очереди выше 2 с за 15 мин"
+      - alert: STPCardSlow
+        expr: stp:latency:p95_15m{route="/api/tickets/{id}"} > 1.5
+        for: 15m
+        labels: {severity: ticket, slo: "НФТ-03", runbook: "latency"}
+        annotations:
+          summary: "95-й перцентиль открытия карточки выше 1,5 с за 15 мин"
+      - alert: STPReportSlow
+        expr: stp:latency:p99_15m{route="/api/reports"} > 10
+        for: 30m
+        labels: {severity: ticket, slo: "НФТ-03", runbook: "latency"}
+        annotations:
+          summary: "Отчёт за период строится дольше 10 с"
+      - alert: STPSLABreachesGrowing
+        expr: delta(stp_sla_breached_total[1h]) > 5
+        labels: {severity: ticket, slo: "KPI-01", runbook: "sla"}
+        annotations:
+          summary: "За час больше 5 новых нарушений срока первого ответа"
+
+  - name: stp-ai-alerts
+    rules:
+      - alert: STPModelFailing
+        expr: stp:llm_fail:ratio_rate1h > 0.05
+        for: 10m
+        labels: {severity: ticket, slo: "EARS-15", runbook: "model"}
+        annotations:
+          summary: "Больше 5 % вызовов модели за час завершились ошибкой; заявки идут без ИИ"
+      - alert: STPDriftWarning
+        expr: stp_ai_drift_psi >= 0.1 and stp_ai_drift_psi < 0.25
+        for: 1h
+        labels: {severity: info, slo: "ИИ-10", runbook: "drift"}
+        annotations:
+          summary: "Заметный сдвиг потока обращений: PSI {{ $labels.kind }} = {{ $value }}"
+      - alert: STPDrift
+        expr: stp_ai_drift_psi >= 0.25
+        for: 1h
+        labels: {severity: ticket, slo: "ИИ-10", runbook: "drift"}
+        annotations:
+          summary: "Дрейф данных: PSI {{ $labels.kind }} = {{ $value }}; функция отключена, работает шаблонный режим"
+      - alert: STPAssistantFunctionOff
+        expr: stp_ai_switch{function=~"A1|A3|A4"} == 0
+        for: 5m
+        labels: {severity: ticket, slo: "ИИ-08", runbook: "switch"}
+        annotations:
+          summary: "Функция ассистента {{ $labels.function }} выключена"
+      - alert: STPLowAcceptance
+        expr: >
+          stp_ai_accepted_share{function="A1"} < 0.6 or stp_ai_accepted_share{function="A3"} < 0.6
+          or stp_ai_accepted_share{function="A4"} < 0.5
+        for: 1d
+        labels: {severity: ticket, slo: "ИИ-10", runbook: "acceptance"}
+        annotations:
+          summary: "Доля принятых предложений {{ $labels.function }} ниже порога"
+      # Бюджет ИИ-12 в сценарии S3: 1,15 ₽ на заявку по модели ТЭО с запасом 50 % — 1,7 ₽
+      # (в учебном сервисе бюджет 0,5 ₽ задан для своего сервера по цене часа 60 ₽, настройка ai.budget_per_ticket).
+      - alert: STPCostPerTicket
+        expr: stp:llm_cost_per_ticket:1d > 1.7
+        for: 1h
+        labels: {severity: ticket, slo: "ИИ-12", runbook: "cost"}
+        annotations:
+          summary: "Стоимость вызовов модели на заявку выше бюджета 1,7 ₽"
