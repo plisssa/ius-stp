@@ -1,7 +1,7 @@
 """Проверка четырёх сквозных требований задания по всем трём этапам.
 
 1. Артефакты версионируются в репозитории; спецификация — единый источник истины (SDD).
-2. Каждое действие ИИ-агента, меняющее проектные артефакты, записано в журнал с точкой проверки (human-gate).
+2. В карточке заявки сохраняются предложения ИИ, вызовы инструментов и решения инженера.
 3. В итоговом отчёте есть раздел «Что ИИ-агент сделал плохо и почему» объёмом 1–2 страницы.
 4. Предметная область (процессы, роли, документы, отчётность) не изменена: тренды — только в контуре выполнения.
 
@@ -12,6 +12,8 @@ import logging
 import re
 import subprocess
 from pathlib import Path
+
+from service_journal import check_service_journal
 
 ROOT = Path(__file__).resolve().parents[2]
 SPEC = ROOT / "specs/001-stp-ticket-processing"
@@ -27,7 +29,7 @@ def ids(text, pattern):
 
 
 # ---------------------------------------------------------------- 1. версионирование и единый источник истины
-tracked = git("ls-files").splitlines()
+tracked = git("ls-files", "-z").rstrip("\0").split("\0")
 groups = {
     "Модель процесса BPMN и UML": [f for f in tracked if f.startswith("models/")],
     "Требования, EARS, требования к ИИ, трассируемость": [f for f in tracked if f.startswith("docs/") and f.endswith(".md")],
@@ -37,7 +39,7 @@ groups = {
     "Код сервиса, harness, MCP-манифест, автотесты": [f for f in tracked if f.startswith("stage2/") and f.endswith((".py", ".json", ".yaml", ".sb")) and "/eval/" not in f],
     "Замеры качества ассистента": [f for f in tracked if f.startswith("stage2/eval/")],
     "Модель ТЭО, замеры, правила эксплуатации, риски": [f for f in tracked if f.startswith("stage3/") and not f.endswith((".png", ".pdf", ".docx", ".pptx"))],
-    "Журналы SDD-цикла": [f for f in tracked if "journal" in f],
+    "Журналы этапов и пример журнала заявки": [f for f in tracked if f.startswith("journal/") or f.endswith("/journal.md")],
 }
 spec_text = (SPEC / "spec.md").read_text()
 tasks_text = (SPEC / "tasks.md").read_text()
@@ -50,19 +52,12 @@ for p in sources:
         continue
     referenced |= ids(p.read_text(errors="ignore"), r"\b(?:FR|SC)-0\d\d\b|\bT0\d\d\b")
 missing = sorted(referenced - defined)
-r1 = {"groups": {k: len(v) for k, v in groups.items()},
+r1 = {"unique_files": len(set().union(*groups.values())), "groups": {k: len(v) for k, v in groups.items()},
       "ids_defined": len(defined), "ids_referenced": len(referenced), "ids_missing_in_spec": missing,
       "ok": all(groups.values()) and not missing}
 
-# ---------------------------------------------------------------- 2. журнал с точками проверки
-journals = {"Этап 1": ROOT / "journal/1-sdd-cycle/agent-log.md", "Этап 2": ROOT / "stage2/journal.md", "Этап 3": ROOT / "stage3/journal.md"}
-r2 = {}
-for stage, path in journals.items():
-    rows = [l for l in path.read_text().splitlines() if l.startswith("|") and not re.match(r"^\|[\s\-|:]+\|$", l)]
-    body = [l for l in rows if not re.match(r"^\|\s*(№|Работа|Ошибка агента|Точка)", l)]
-    gated = [l for l in body if re.search(r"\bG\d{1,2}\b", l)]
-    r2[stage] = {"rows": len(body), "with_gate": len(gated), "gates": sorted(ids(path.read_text(), r"\bG\d{1,2}\b"), key=lambda g: int(g[1:]))}
-r2["ok"] = all(v["rows"] == v["with_gate"] for k, v in r2.items() if isinstance(v, dict))
+# ---------------------------------------------------------------- 2. аудит заявки в сервисе
+r2 = check_service_journal()
 
 # ---------------------------------------------------------------- 3. раздел «Что ИИ-агент сделал плохо и почему»
 pdf = ROOT / "stage3/Этап3_Отчёт_вариант12.pdf"
@@ -99,13 +94,14 @@ r4 = {"bpmn_last_change": bpmn_last, "bpmn_unchanged_after_stage1": bpmn_last <=
       "reports_kept": reports}
 r4["ok"] = r4["bpmn_unchanged_after_stage1"] and stage1_statuses == service_statuses and set(domain_roles) <= service_roles and all(reports.values())
 
-result = {"1_versioning_ssot": r1, "2_journal_gates": r2, "3_agent_section": r3, "4_domain_unchanged": r4}
+result = {"1_versioning_ssot": r1, "2_service_journal": r2, "3_agent_section": r3, "4_domain_unchanged": r4}
 (Path(__file__).parent / "crosscut.json").write_text(json.dumps(result, ensure_ascii=False, indent=1))
-print(f"1. Артефакты в Git: {sum(r1['groups'].values())} файлов в {len(r1['groups'])} группах; идентификаторов FR/SC/T в коде и документах {r1['ids_referenced']}, "
+print(f"1. Артефакты в Git: {r1['unique_files']} файлов в {len(r1['groups'])} группах; идентификаторов FR/SC/T в коде и документах {r1['ids_referenced']}, "
       f"не найдено в spec.md и tasks.md: {len(missing)} → {'выполнено' if r1['ok'] else 'нарушено'}")
-for st, v in r2.items():
-    if isinstance(v, dict):
-        print(f"2. {st}: записей {v['rows']}, с точкой проверки {v['with_gate']} ({', '.join(v['gates'])})")
+print(f"2. Журнал заявки {r2['ticket']}: {len(r2['tools'])} вызовов инструментов и локального адаптера, "
+      f"решения А1/А3/А4 и подсказка А2 → {r2['ok']}")
+if not r2["ok"]:
+    raise SystemExit(f"Ошибка проверки журнала: {[k for k, passed in r2['checks'].items() if not passed]}")
 print(f"3. Раздел «Что ИИ-агент сделал плохо и почему»: {r3.get('pages', '?')} стр. (с {r3.get('first_page', '?')}) → {r3['ok']}")
 print(f"4. Модель BPMN последний раз менялась {bpmn_last} (этап 1); статусы этапа 1 = статусы сервиса: {stage1_statuses == service_statuses}; "
       f"роли процесса в сервисе: {', '.join(r4['domain_roles_in_service'])}; роль эксплуатации: {', '.join(r4['operational_roles'])} → {'выполнено' if r4['ok'] else 'нарушено'}")

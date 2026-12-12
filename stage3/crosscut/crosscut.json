@@ -1,5 +1,6 @@
 {
  "1_versioning_ssot": {
+  "unique_files": 113,
   "groups": {
    "Модель процесса BPMN и UML": 2,
    "Требования, EARS, требования к ИИ, трассируемость": 6,
@@ -8,45 +9,44 @@
    "Макеты и снимки интерфейса": 16,
    "Код сервиса, harness, MCP-манифест, автотесты": 24,
    "Замеры качества ассистента": 9,
-   "Модель ТЭО, замеры, правила эксплуатации, риски": 26,
-   "Журналы SDD-цикла": 5
+   "Модель ТЭО, замеры, правила эксплуатации, риски": 28,
+   "Журналы этапов и пример журнала заявки": 4
   },
   "ids_defined": 138,
   "ids_referenced": 89,
   "ids_missing_in_spec": [],
   "ok": true
  },
- "2_journal_gates": {
-  "Этап 1": {
-   "rows": 25,
-   "with_gate": 25,
-   "gates": [
-    "G1",
-    "G2",
-    "G3",
-    "G4",
-    "G5",
-    "G6"
-   ]
+ "2_service_journal": {
+  "ticket": "ES-0001",
+  "scenario": "учебная заявка, фиксированный ответ модели А4 и действия участников",
+  "tools": [
+   "staff.get_candidates",
+   "staff.get_history_with_org",
+   "staff.get_history_with_org",
+   "staff.get_history_with_org",
+   "proposal.save",
+   "tickets.get",
+   "kb.search",
+   "tickets.search_similar",
+   "proposal.save"
+  ],
+  "decisions": {
+   "A4": "Изменить",
+   "A3": "Принять",
+   "A2": null,
+   "A1": "Отклонить"
   },
-  "Этап 2": {
-   "rows": 53,
-   "with_gate": 53,
-   "gates": [
-    "G7",
-    "G8",
-    "G9",
-    "G10"
-   ]
-  },
-  "Этап 3": {
-   "rows": 29,
-   "with_gate": 29,
-   "gates": [
-    "G11",
-    "G12",
-    "G13"
-   ]
+  "checks": {
+   "pending": true,
+   "proposal_fields": true,
+   "before_review": true,
+   "tool_calls": true,
+   "human_decisions": true,
+   "type_preserved": true,
+   "priority_advisory": true,
+   "assigned": true,
+   "published": true
   },
   "ok": true
  },
