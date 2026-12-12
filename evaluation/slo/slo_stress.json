@@ -1,86 +1,86 @@
 {
  "run": {
-  "started": "2026-12-11 06:42",
+  "started": "2026-12-12 03:15",
   "minutes": 10.0,
   "users": 100,
   "engineers": 85,
   "clients": 14,
   "year_tickets": 125000,
-  "new_tickets": 68,
-  "burst_tickets": 46,
+  "new_tickets": 67,
+  "burst_tickets": 45,
   "rate_per_hour": 180,
   "think_s": 4.0,
   "model": "qwen2.5:0.5b"
  },
  "operations": {
   "probe": {
-   "requests": 129,
+   "requests": 124,
    "p50_s": 0.007,
-   "p95_s": 1.845,
-   "max_s": 6.688,
+   "p95_s": 0.787,
+   "max_s": 1.618,
    "errors_5xx": 0
   },
   "queue": {
-   "requests": 10989,
-   "p50_s": 0.742,
-   "p95_s": 3.37,
-   "max_s": 9.596,
+   "requests": 10652,
+   "p50_s": 0.087,
+   "p95_s": 5.576,
+   "max_s": 8.769,
    "errors_5xx": 0
   },
   "card": {
-   "requests": 10989,
-   "p50_s": 0.005,
-   "p95_s": 1.459,
-   "max_s": 7.517,
+   "requests": 10652,
+   "p50_s": 0.002,
+   "p95_s": 0.486,
+   "max_s": 6.59,
    "errors_5xx": 0
   },
   "portal": {
-   "requests": 1488,
-   "p50_s": 2.17,
-   "p95_s": 5.807,
-   "max_s": 10.809,
+   "requests": 1647,
+   "p50_s": 0.271,
+   "p95_s": 6.703,
+   "max_s": 10.965,
    "errors_5xx": 0
   },
   "register": {
-   "requests": 68,
-   "p50_s": 1.388,
-   "p95_s": 5.367,
-   "max_s": 6.81,
+   "requests": 67,
+   "p50_s": 0.234,
+   "p95_s": 2.975,
+   "max_s": 3.719,
    "errors_5xx": 0
   },
   "watch": {
-   "requests": 282,
-   "p50_s": 0.029,
-   "p95_s": 2.158,
-   "max_s": 7.853,
+   "requests": 208,
+   "p50_s": 0.002,
+   "p95_s": 0.572,
+   "max_s": 7.433,
    "errors_5xx": 0
   },
   "report_year": {
-   "requests": 20,
-   "p50_s": 4.014,
-   "p95_s": 11.448,
-   "max_s": 11.448,
+   "requests": 19,
+   "p50_s": 0.699,
+   "p95_s": 16.817,
+   "max_s": 16.817,
    "errors_5xx": 0
   },
   "ai": {
-   "requests": 20,
-   "p50_s": 0.028,
-   "p95_s": 2.716,
-   "max_s": 2.716,
+   "requests": 19,
+   "p50_s": 0.016,
+   "p95_s": 0.853,
+   "max_s": 0.853,
    "errors_5xx": 0
   },
   "decision": {
-   "requests": 47,
-   "p50_s": 0.779,
-   "p95_s": 4.247,
-   "max_s": 11.064,
+   "requests": 51,
+   "p50_s": 0.129,
+   "p95_s": 2.719,
+   "max_s": 3.097,
    "errors_5xx": 0
   },
   "observe": {
    "requests": 1,
-   "p50_s": 0.015,
-   "p95_s": 0.015,
-   "max_s": 0.015,
+   "p50_s": 0.02,
+   "p95_s": 0.02,
+   "max_s": 0.02,
    "errors_5xx": 0
   },
   "notifications": {
@@ -91,54 +91,54 @@
    "errors_5xx": 0
   }
  },
- "requests": 23750,
+ "requests": 23231,
  "errors_5xx": 0,
  "probes": {
-  "count": 129,
-  "ok": 129
+  "count": 124,
+  "ok": 124
  },
  "proposals": {
-  "ready": 68,
+  "ready": 67,
   "timeout": 0,
-  "p50_s": 14.124,
-  "p95_s": 28.091,
-  "max_s": 39.69,
-  "burst_p95_s": 29.919
+  "p50_s": 3.315,
+  "p95_s": 12.243,
+  "max_s": 15.48,
+  "burst_p95_s": 14.216
  },
  "slo": [
   {
    "key": "register_p95_s",
    "target": 2.0,
    "text": "НФТ-03: регистрация заявки ≤ 2 с (95-й перцентиль)",
-   "value": 5.367,
+   "value": 2.975,
    "met": false
   },
   {
    "key": "card_p95_s",
    "target": 1.5,
    "text": "НФТ-03: открытие карточки ≤ 1,5 с (95-й перцентиль)",
-   "value": 1.459,
+   "value": 0.486,
    "met": true
   },
   {
    "key": "report_year_max_s",
    "target": 10.0,
    "text": "НФТ-03: отчёт за год ≤ 10 с",
-   "value": 11.448,
+   "value": 16.817,
    "met": false
   },
   {
    "key": "notify_p95_s",
    "target": 60.0,
    "text": "НФТ-04: уведомление ≤ 1 мин после события (95-й перцентиль)",
-   "value": 3.551,
+   "value": 1.048,
    "met": true
   },
   {
    "key": "proposals_p95_s",
    "target": 60.0,
    "text": "EARS-14: предложения А1–А4 не позже 60 с после регистрации",
-   "value": 28.091,
+   "value": 12.243,
    "met": true
   },
   {
@@ -154,30 +154,30 @@
   "errors_5xx": 0,
   "availability": 1.0,
   "llm": {
-   "calls": 68.0,
+   "calls": 67.0,
    "failed": 0,
-   "seconds": 89.83,
-   "tokens": 23242,
-   "cost_rub": 1.4971
+   "seconds": 27.09,
+   "tokens": 22943,
+   "cost_rub": 0.4515
   },
   "tools": {
-   "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_candidates\"}": 68,
-   "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_history_with_org\"}": 168,
-   "stp_tool_calls_total{result=\"ok\",tool=\"tickets.get\"}": 68,
-   "stp_tool_calls_total{result=\"ok\",tool=\"kb.search\"}": 68,
-   "stp_tool_calls_total{result=\"ok\",tool=\"tickets.search_similar\"}": 68,
-   "stp_tool_calls_total{result=\"ok\",tool=\"proposal.save\"}": 68
+   "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_candidates\"}": 67,
+   "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_history_with_org\"}": 159,
+   "stp_tool_calls_total{result=\"ok\",tool=\"tickets.get\"}": 67,
+   "stp_tool_calls_total{result=\"ok\",tool=\"kb.search\"}": 67,
+   "stp_tool_calls_total{result=\"ok\",tool=\"tickets.search_similar\"}": 67,
+   "stp_tool_calls_total{result=\"ok\",tool=\"proposal.save\"}": 67
   }
  },
  "assistant": {
   "proposals": {
-   "A1": 66,
-   "A2": 64,
-   "A3": 68,
-   "A4": 68
+   "A1": 65,
+   "A2": 61,
+   "A3": 67,
+   "A4": 67
   },
   "a4": {
-   "модель": 68
+   "модель": 67
   },
   "manual": 0,
   "unavailable": 0,

@@ -1,0 +1,187 @@
+{
+ "run": {
+  "started": "2026-12-11 14:13",
+  "minutes": 10.0,
+  "users": 100,
+  "engineers": 85,
+  "clients": 14,
+  "year_tickets": 125000,
+  "new_tickets": 65,
+  "burst_tickets": 43,
+  "rate_per_hour": 180,
+  "think_s": 10.0,
+  "model": "qwen2.5:0.5b"
+ },
+ "operations": {
+  "probe": {
+   "requests": 121,
+   "p50_s": 0.007,
+   "p95_s": 0.009,
+   "max_s": 0.046,
+   "errors_5xx": 0
+  },
+  "queue": {
+   "requests": 5105,
+   "p50_s": 0.038,
+   "p95_s": 0.07,
+   "max_s": 0.34,
+   "errors_5xx": 0
+  },
+  "card": {
+   "requests": 5105,
+   "p50_s": 0.001,
+   "p95_s": 0.003,
+   "max_s": 0.253,
+   "errors_5xx": 0
+  },
+  "portal": {
+   "requests": 846,
+   "p50_s": 0.099,
+   "p95_s": 0.229,
+   "max_s": 0.586,
+   "errors_5xx": 0
+  },
+  "register": {
+   "requests": 65,
+   "p50_s": 0.042,
+   "p95_s": 0.138,
+   "max_s": 0.195,
+   "errors_5xx": 0
+  },
+  "watch": {
+   "requests": 175,
+   "p50_s": 0.001,
+   "p95_s": 0.024,
+   "max_s": 0.153,
+   "errors_5xx": 0
+  },
+  "report_year": {
+   "requests": 20,
+   "p50_s": 0.237,
+   "p95_s": 0.46,
+   "max_s": 0.46,
+   "errors_5xx": 0
+  },
+  "ai": {
+   "requests": 20,
+   "p50_s": 0.004,
+   "p95_s": 0.027,
+   "max_s": 0.027,
+   "errors_5xx": 0
+  },
+  "decision": {
+   "requests": 39,
+   "p50_s": 0.002,
+   "p95_s": 0.097,
+   "max_s": 0.126,
+   "errors_5xx": 0
+  },
+  "observe": {
+   "requests": 1,
+   "p50_s": 0.006,
+   "p95_s": 0.006,
+   "max_s": 0.006,
+   "errors_5xx": 0
+  },
+  "notifications": {
+   "requests": 1,
+   "p50_s": 0.003,
+   "p95_s": 0.003,
+   "max_s": 0.003,
+   "errors_5xx": 0
+  }
+ },
+ "requests": 11321,
+ "errors_5xx": 0,
+ "probes": {
+  "count": 121,
+  "ok": 121
+ },
+ "proposals": {
+  "ready": 65,
+  "timeout": 0,
+  "p50_s": 2.329,
+  "p95_s": 2.761,
+  "max_s": 3.59,
+  "burst_p95_s": 2.71
+ },
+ "slo": [
+  {
+   "key": "register_p95_s",
+   "target": 2.0,
+   "text": "НФТ-03: регистрация заявки ≤ 2 с (95-й перцентиль)",
+   "value": 0.138,
+   "met": true
+  },
+  {
+   "key": "card_p95_s",
+   "target": 1.5,
+   "text": "НФТ-03: открытие карточки ≤ 1,5 с (95-й перцентиль)",
+   "value": 0.003,
+   "met": true
+  },
+  {
+   "key": "report_year_max_s",
+   "target": 10.0,
+   "text": "НФТ-03: отчёт за год ≤ 10 с",
+   "value": 0.46,
+   "met": true
+  },
+  {
+   "key": "notify_p95_s",
+   "target": 60.0,
+   "text": "НФТ-04: уведомление ≤ 1 мин после события (95-й перцентиль)",
+   "value": 0.057,
+   "met": true
+  },
+  {
+   "key": "proposals_p95_s",
+   "target": 60.0,
+   "text": "EARS-14: предложения А1–А4 не позже 60 с после регистрации",
+   "value": 2.761,
+   "met": true
+  },
+  {
+   "key": "availability",
+   "target": 0.995,
+   "text": "НФТ-01: доступность ≥ 99,5 %",
+   "value": 1.0,
+   "met": true
+  }
+ ],
+ "server": {
+  "requests": 11499,
+  "errors_5xx": 0,
+  "availability": 1.0,
+  "llm": {
+   "calls": 65.0,
+   "failed": 0,
+   "seconds": 24.92,
+   "tokens": 23221,
+   "cost_rub": 0.4154
+  },
+  "tools": {
+   "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_candidates\"}": 65,
+   "stp_tool_calls_total{result=\"ok\",tool=\"staff.get_history_with_org\"}": 153,
+   "stp_tool_calls_total{result=\"ok\",tool=\"tickets.get\"}": 65,
+   "stp_tool_calls_total{result=\"ok\",tool=\"kb.search\"}": 65,
+   "stp_tool_calls_total{result=\"ok\",tool=\"tickets.search_similar\"}": 65,
+   "stp_tool_calls_total{result=\"ok\",tool=\"proposal.save\"}": 65
+  }
+ },
+ "assistant": {
+  "proposals": {
+   "A1": 64,
+   "A2": 61,
+   "A3": 65,
+   "A4": 65
+  },
+  "a4": {
+   "модель": 65
+  },
+  "manual": 0,
+  "unavailable": 0,
+  "disabled": []
+ },
+ "server_errors": []
+}
