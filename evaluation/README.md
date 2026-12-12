@@ -18,6 +18,7 @@
 | 3. SLO/SLI, качество агента, стоимость операции | Замер под нагрузкой: 100 пользователей, 125 000 заявок за год в базе; запас по нагрузке ×1–×5; бюджет ошибок; доля корректных решений А1–А4 с 95-процентными интервалами; стоимость заявки | [slo/](slo/), [img/capacity.png](img/capacity.png), отчёт 2.3 |
 | 4. Эксплуатация и сопровождение | Метрики Prometheus, журнал с trace_id, проба доступности; правила оповещений по скорости расхода бюджета ошибок и runbook; контроль дрейфа (PSI) с проверкой порога и детерминированный режим; SDD-backfill спецификации | [ops/](ops/), [drift/](drift/), отчёт 2.4 |
 | 5. Карта рисков NIST AI RMF | 12 рисков: подкатегории AI RMF, категории NIST AI 600-1, шкалы вероятности и ущерба, владелец и индикатор, оценка до и после мер с основанием | [risks/risks.json](risks/risks.json), отчёт 2.5 |
+| требования к процессу разработки | Ссылки на требования и задачи сверяются со спецификацией. На демонстрационной заявке проверяются журнал вызовов, подсказка А2, решения по А1, А3 и А4 и отправленный ответ. Также проверяются объём раздела об ошибках и соответствие процесса модели этапа анализа. | [Пример журнала заявки](https://github.com/plisssa/ius-stp/blob/main/docs/assistant-log-example.md), [результаты](crosscut/crosscut.json), отчёт, раздел 5 |
 
 ## Модель ТЭО
 
@@ -109,7 +110,7 @@ python3 evaluation/slo/load_test.py
 python3 evaluation/drift/drift_check.py
 python3 evaluation/ops/check_rules.py
 python3 evaluation/dora/git_metrics.py
-python3 evaluation/crosscut/crosscut_check.py
+python3 evaluation/crosscut/crosscut_check.py  # из корня main, где собраны все три этапа
 node evaluation/web/check_model.js
 ```
 
