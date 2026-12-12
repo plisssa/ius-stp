@@ -398,7 +398,8 @@ async function engineerTicket(id, box, quiet) {
       h('div', {class: 'row spread'}, meter(a1.confidence), h('small', {tip: a1.source === 'правило типов' ? 'Тип «Вопрос о версиях» определяется правилом: в обучающем наборе его нет' : 'Модель: TF-IDF и логистическая регрессия, обучена на 5282 обращениях'}, a1.source === 'правило типов' ? 'правило' : 'классификатор')),
       a1.decision ? null : h('div', {class: 'row'},
         h('button', {onclick: run('type', () => ({action: 'Принять', proposal: a1.id})), tip: 'Записать тип в заявку'}, 'Принять'),
-        typeSel, h('button', {onclick: run('type', () => ({action: 'Изменить', proposal: a1.id, value: typeSel.value})), tip: 'Записать выбранный в списке тип'}, 'Изменить'))));
+        typeSel, h('button', {onclick: run('type', () => ({action: 'Изменить', proposal: a1.id, value: typeSel.value})), tip: 'Записать выбранный в списке тип'}, 'Изменить'),
+        h('button', {class: 'danger', onclick: run('type', () => ({action: 'Отклонить', proposal: a1.id})), tip: 'Сохранить исходный тип заявки'}, 'Отклонить'))));
   }
   if (a2) {
     const rank = p => S.priorities.indexOf(p);
@@ -531,10 +532,26 @@ async function engineerTicket(id, box, quiet) {
   })() : null;
   const kb = article ? section('База знаний · ' + article.id, 'Утверждённая статья по категории заявки. Из неё ИИ берёт диагностический вопрос.', h('p', {}, article.text)) : null;
   const clientEvent = e => /^(Ответ клиента|Оценка клиента|Возобновление)/.test(e.event);
-  const actorClass = a => a === 'harness' || a === 'ассистент' ? 'ai' : a === 'портал' || a === 'контроль SLA' ? 'system' : 'engineer';
+  const actorClass = a => a === 'harness' || a === 'ассистент' ? 'ai' : a === 'портал' || a === 'контроль SLA' || a === 'система' ? 'system' : 'engineer';
   const actorLabel = {ai: 'ИИ', system: 'система', engineer: 'инженер', client: 'клиент'};
-  const log = h('details', {class: 'card log-card'},
-    h('summary', {tip: 'Неизменяемая история: регистрация, вызовы инструментов ИИ, решения и ответы с автором'}, h('b', {}, 'Журнал заявки '), h('span', {class: 'pill'}, t.log.length)),
+  const labels = {A1: 'Тип', A2: 'Приоритет по описанию', A3: 'Исполнитель', A4: 'Черновик ответа'};
+  const journal = t.proposals.map(p => {
+    const fallback = p.source?.startsWith('шаблон');
+    const state = p.kind === 'A2' ? 'Справочная оценка'
+      : p.decision === 'Устарело' ? 'Устарело'
+      : p.decision ? [DONE[p.decision] || p.decision, p.decided_by, fmt(p.decided_at)].filter(Boolean).join(' · ')
+      : 'Ждёт решения';
+    return h('li', {class: fallback ? 'log-system' : 'log-ai'},
+      h('b', {}, p.kind + ' · ' + labels[p.kind]), h('small', {}, ' · ' + fmt(p.created)),
+      h('div', {}, p.draft), h('div', {class: 'detail'}, [p.source, p.confidence != null
+        ? 'уверенность ' + p.confidence.toFixed(2).replace('.', ',') : null, p.reason].filter(Boolean).join(' · ')),
+      h('strong', {}, state));
+  });
+  const wasOpen = box.querySelector('.log-card[open]')?.dataset.ticket === t.id;
+  const log = h('details', {class: 'card log-card', open: wasOpen, 'data-ticket': t.id},
+    h('summary', {tip: 'Предложения, вызовы инструментов и решения по этой заявке'}, h('b', {}, 'Журнал заявки')),
+    journal.length ? h('div', {}, h('h3', {}, 'Предложения и решения'), h('ul', {class: 'log'}, journal)) : null,
+    h('h3', {}, 'События заявки'),
     h('ul', {class: 'log'}, t.log.map(e => { const c = clientEvent(e) ? 'client' : actorClass(e.actor); return h('li', {class: 'log-' + c},
       h('div', {class: 'row'}, h('span', {class: 'who-tag ' + c}, actorLabel[c]), h('b', {}, e.event)),
       h('small', {}, new Date(e.at).toLocaleString('ru-RU', {timeZone: tz()}) + ' · ' + e.actor), e.detail ? h('div', {class: 'detail'}, e.detail) : null); })));
