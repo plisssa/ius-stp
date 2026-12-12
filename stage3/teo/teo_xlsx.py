@@ -71,6 +71,7 @@ def write(result, a, path):
     rows = [("Труд инженеров и руководителя в меняющихся шагах", "labor"), ("Проверка предложений ИИ человеком", "human_review"),
             ("Инфраструктура ИУС", "infra"), ("Harness: песочница, журнал, наблюдаемость ИИ", "harness"),
             ("Модель: сервер с GPU или вызовы API", "model"), ("Мониторинг, разметка, переобучение ИИ", "ai_ops"),
+            ("Переаттестация при смене версии модели", "model_update"),
             ("Сопровождение и развитие ИУС", "maintenance")]
     for name, key in rows:
         ws.append([name] + [result["operations"][s][key] for s in SCEN])
@@ -115,7 +116,11 @@ def write(result, a, path):
         for c in range(2, 7):
             ws.cell(r, c).number_format = MONEY
     ws.append([])
-    ws.append(["Год 0 — разработка и внедрение; годы 1–3 — экономия труда минус дополнительная эксплуатация; в год 1 эффект 70 % (освоение и пилот)."])
+    ws.append([f"Год 0 — разработка и внедрение; годы 1–3 — экономия труда минус дополнительная эксплуатация; в год 1 эффект {a['general']['first_year_effect']['value'] * 100:.0f} % (освоение и пилот)."])
+    ws.append([])
+    ws.append(["ИУС без ИИ (S1) оправдана сама по себе, если нефинансовый эффект (SLA, штрафы, отток) не меньше, ₽ в год", result["s1_required_benefit"]])
+    ws.cell(ws.max_row, 2).number_format = MONEY
+    ws.append(["S1 — платформа ИИ-контура: решение принимается между S0 и S2 или S3, S1 отделяет эффект ИИ-контура"])
 
     ws = sheet(wb, "Чувствительность", ["Допущение", "Нижнее значение", "Верхнее значение", "NPV при нижнем", "NPV при верхнем"], [44, 16, 16, 18, 18])
     sens = result["sensitivity"]["S3"]
@@ -127,6 +132,31 @@ def write(result, a, path):
     b = result["breakeven"]
     ws.append(["Безубыточность ИИ-контура (облачная модель): заявок в день", b["S3_tickets_per_day"]])
     ws.append(["Безубыточность ИИ-контура (облачная модель): доля полезных черновиков", b["S3_draft_useful"]])
+
+    mc = result["monte_carlo"]
+    ws = sheet(wb, "Монте-Карло", ["Сравнение", "Среднее NPV", "P5", "P50", "P95", "P(NPV > 0) = P(окупаемость ≤ 3 лет)", ""], [40, 16, 16, 16, 16, 18, 60])
+    names = {"S3/S0": "S3 облачная модель к «как есть»", "S2/S0": "S2 свой сервер к «как есть»", "S1/S0": "S1 без ИИ к «как есть»",
+             "S3/S1": "ИИ-контур S3 к ИУС без ИИ", "S2/S1": "ИИ-контур S2 к ИУС без ИИ"}
+    for key, v in mc["pairs"].items():
+        ws.append([names[key], v["mean"], v["p5"], v["p50"], v["p95"], v["p_positive"]])
+        for c in range(2, 6):
+            ws.cell(ws.max_row, c).number_format = MONEY
+        ws.cell(ws.max_row, 6).number_format = "0.0%"
+    ws.append([])
+    ws.append([f"{mc['runs']} прогонов, генератор с начальным значением {mc['seed']}; треугольное распределение min–база–max для каждого допущения"])
+    ws.append(["Допущение", "min", "база", "max", "Влияние на NPV S3/S1 (ранговая корреляция)", "Влияние на NPV S3/S0", "Источник значения и диапазона"])
+    rho1 = {d["path"]: d["rho"] for d in mc["drivers_S3_S1"]}
+    rho0 = {d["path"]: d["rho"] for d in mc["drivers_S3_S0"]}
+    for i in sorted(mc["inputs"], key=lambda i: -abs(rho0[i["path"]])):
+        g, k = i["path"].split(".", 1)
+        ws.append([i["path"], i["min"], i["mode"], i["max"], rho1[i["path"]], rho0[i["path"]], a[g][k].get("source", "")])
+    an = result["ai_native_mc"]
+    ws.append([])
+    ws.append(["AI-native к классике: вероятность меньшей стоимости", an["p_cheaper"]])
+    ws.cell(ws.max_row, 2).number_format = "0.0%"
+    ws.append(["AI-native к классике: вероятность меньшего срока", an["p_faster"]])
+    ws.cell(ws.max_row, 2).number_format = "0.0%"
+    ws.append(["Отношение стоимости AI-native к классике: P5 / P50 / P95", an["cost_ratio"]["p5"], an["cost_ratio"]["p50"], an["cost_ratio"]["p95"]])
 
     ws = sheet(wb, "Классика и AI-native", ["Сценарий разработки", "Часы", "Стоимость, ₽", "Недель", "Окончание"], [36, 10, 16, 10, 14])
     for name, v in result["dev_scenarios"].items():

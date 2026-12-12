@@ -1,0 +1,88 @@
+{
+ "1_versioning_ssot": {
+  "groups": {
+   "Модель процесса BPMN и UML": 2,
+   "Требования, EARS, требования к ИИ, трассируемость": 6,
+   "Конституция и шаблоны Spec Kit": 20,
+   "Спецификация, план, задачи (Spec Kit)": 5,
+   "Макеты и снимки интерфейса": 16,
+   "Код сервиса, harness, MCP-манифест, автотесты": 24,
+   "Замеры качества ассистента": 9,
+   "Модель ТЭО, замеры, правила эксплуатации, риски": 26,
+   "Журналы SDD-цикла": 5
+  },
+  "ids_defined": 138,
+  "ids_referenced": 89,
+  "ids_missing_in_spec": [],
+  "ok": true
+ },
+ "2_journal_gates": {
+  "Этап 1": {
+   "rows": 25,
+   "with_gate": 25,
+   "gates": [
+    "G1",
+    "G2",
+    "G3",
+    "G4",
+    "G5",
+    "G6"
+   ]
+  },
+  "Этап 2": {
+   "rows": 53,
+   "with_gate": 53,
+   "gates": [
+    "G7",
+    "G8",
+    "G9",
+    "G10"
+   ]
+  },
+  "Этап 3": {
+   "rows": 29,
+   "with_gate": 29,
+   "gates": [
+    "G11",
+    "G12",
+    "G13"
+   ]
+  },
+  "ok": true
+ },
+ "3_agent_section": {
+  "report": "stage3/Этап3_Отчёт_вариант12.pdf",
+  "first_page": 43,
+  "next_section_page": 45,
+  "pages": 2,
+  "ok": true
+ },
+ "4_domain_unchanged": {
+  "bpmn_last_change": "2026-11-08",
+  "bpmn_unchanged_after_stage1": true,
+  "statuses_stage1": [
+   "Closed",
+   "Waiting for customer",
+   "Waiting for support"
+  ],
+  "statuses_service": [
+   "Closed",
+   "Waiting for customer",
+   "Waiting for support"
+  ],
+  "domain_roles_in_service": {
+   "client": "Клиент",
+   "engineer": "Инженер ТП (в том числе более опытный)",
+   "head": "Руководитель подразделения ТП"
+  },
+  "operational_roles": [
+   "admin"
+  ],
+  "reports_kept": {
+   "ФТ-27": true,
+   "ФТ-28": true,
+   "ФТ-29": true
+  },
+  "ok": true
+ }
+}

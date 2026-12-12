@@ -21,6 +21,7 @@ code{background:#eceff3;border-radius:4px;padding:1px 5px}
 <h1>ИУС обработки обращений в СТП · Этап 3. Технико-экономическое обоснование</h1>
 <p>Вариант 12 · Е. Пузырёва, М. Корнева, В. Веселовский · МПМИИ251</p>
 <nav class="links">
+<a href="model.html">▶ Интерактивная модель ТЭО</a>
 <a href="Этап3_Отчёт_вариант12.pdf">Отчёт PDF</a>
 <a href="Этап3_Презентация_вариант12.pptx">Слайды</a>
 <a href="teo/ТЭО_ИУС_СТП_вариант12.xlsx">Модель ТЭО в Excel</a>
@@ -28,8 +29,8 @@ code{background:#eceff3;border-radius:4px;padding:1px 5px}
 </nav></div></header>
 <main>
 <div class="kpis">
-<div><b>5,9 млн ₽</b><small>NPV за 3 года, ИУС с ИИ и облачной моделью</small></div>
-<div><b>1,6 года</b><small>дисконтированный срок окупаемости</small></div>
+<div><b>5,6 млн ₽</b><small>NPV за 3 года, ИУС с ИИ и облачной моделью</small></div>
+<div><b>88 %</b><small>прогонов Монте-Карло с NPV &gt; 0; окупаемость 1,6 года</small></div>
 <div><b>35,4 нед.</b><small>срок проекта, 2 521 ч разработки</small></div>
 <div><b>6 из 6 SLO</b><small>под нагрузкой 100 пользователей и 125 000 заявок за год</small></div>
 </div>
@@ -37,10 +38,12 @@ code{background:#eceff3;border-radius:4px;padding:1px 5px}
 <figure><img src="img/npv.png" alt="Накопленный дисконтированный денежный поток"><figcaption>Накопленный дисконтированный денежный поток сценариев относительно процесса «как есть»</figcaption></figure>
 <figure><img src="img/gantt.png" alt="График проекта"><figcaption>График проекта: критический путь через US3 → US5 → US6, минимальный продукт US1 + US2 — раньше</figcaption></figure>
 <figure><img src="img/tornado.png" alt="Чувствительность NPV"><figcaption>Чувствительность NPV ИИ-контура к допущениям</figcaption></figure>
+<figure><img src="img/mc.png" alt="Монте-Карло"><figcaption>Распределение NPV по 10 000 прогонам Монте-Карло: проект S3 и ИИ-контур</figcaption></figure>
 <h2>Современный контур</h2>
-<figure><img src="img/tco.png" alt="Структура TCO"><figcaption>TCO за 3 года: новые статьи ИИ — модель, harness, проверка человеком, переобучение</figcaption></figure>
+<figure><img src="img/tco.png" alt="Структура TCO"><figcaption>TCO за 3 года: пять новых статей ИИ — модель, harness, проверка человеком, смена версии модели, переобучение</figcaption></figure>
 <figure><img src="img/devscen.png" alt="Классика и AI-native"><figcaption>Классическая разработка и AI-native: стоимость и срок с диапазоном</figcaption></figure>
 <figure><img src="img/slo.png" alt="SLO и SLI"><figcaption>SLI основного и стресс-прогона в процентах от цели SLO</figcaption></figure>
+<figure><img src="img/capacity.png" alt="Запас по нагрузке"><figcaption>Запас по нагрузке: один экземпляр выдерживает все SLO до ×3</figcaption></figure>
 <div class="grid">
 <figure><img src="img/observability.png" alt="Наблюдаемость"><figcaption>Наблюдаемость: метрики, журнал с trace_id, проба доступности</figcaption></figure>
 <figure><img src="img/degradation.png" alt="Деградация модели"><figcaption>Дрейф данных и детерминированный режим</figcaption></figure>
@@ -49,16 +52,17 @@ code{background:#eceff3;border-radius:4px;padding:1px 5px}
 <figure><img src="img/ai-observe.png" alt="Раздел ИИ-ассистент"><figcaption>Раздел «ИИ-ассистент»: мониторинг, дрейф и наблюдаемость</figcaption></figure>
 <figure><img src="img/template.png" alt="Шаблон ответа без модели"><figcaption>Детерминированный режим: шаблон ответа без вызова модели</figcaption></figure>
 </div>
+<figure><img src="img/drift.png" alt="Проверка порога дрейфа"><figcaption>Проверка порога дрейфа на 2 000 смоделированных неделях: ложные сигналы и обнаружение сдвига</figcaption></figure>
 <figure><img src="img/risks.png" alt="Карта рисков"><figcaption>Карта рисков ИИ-компонента по NIST AI RMF: до и после мер</figcaption></figure>
 <h2>Результаты по пунктам задания</h2>
 <table><tr><th>Пункт</th><th>Результат</th><th>Отчёт</th></tr>
-<tr><td>Классическая часть</td><td>Метод сравнения денежных потоков, метрики, ресурсы по 86 задачам, график методом критического пути, NPV и чувствительность</td><td>1.1–1.5</td></tr>
-<tr><td>Контур 1</td><td>Новые статьи TCO: модель, harness, проверка человеком, мониторинг и переобучение</td><td>2.1</td></tr>
-<tr><td>Контур 2</td><td>Классика и AI-native, оговорка о парадоксе производительности</td><td>2.2</td></tr>
-<tr><td>Контур 3</td><td>SLO/SLI под нагрузкой, качество агента, стоимость заявки</td><td>2.3</td></tr>
-<tr><td>Контур 4</td><td>Наблюдаемость, дрейф и детерминированный режим, SDD-backfill</td><td>2.4</td></tr>
-<tr><td>Контур 5</td><td>Карта рисков по NIST AI RMF</td><td>2.5</td></tr>
-<tr><td>Что ИИ-агент сделал плохо</td><td>Ошибки агента разработки, причины и компромиссы</td><td>3</td></tr>
-<tr><td>Журнал</td><td>Точки проверки G11–G13, G13 — итоговая защита</td><td>4</td></tr>
+<tr><td>Классическая часть</td><td>Метод сравнения денежных потоков, метрики и их базовые значения, ресурсы по 86 задачам, график методом критического пути, NPV, чувствительность и Монте-Карло</td><td>1.1–1.5</td></tr>
+<tr><td>Контур 1</td><td>Пять новых статей TCO: модель, harness, проверка человеком, смена версии модели, мониторинг и переобучение</td><td>2.1</td></tr>
+<tr><td>Контур 2</td><td>Классика и AI-native: AI-native дешевле лишь в 53 % прогонов; по истории Git 17 из 45 (38 %) коммитов — переделки</td><td>2.2</td></tr>
+<tr><td>Контур 3</td><td>SLO/SLI под нагрузкой, запас по нагрузке, бюджет ошибок, качество агента с доверительными интервалами, стоимость заявки</td><td>2.3</td></tr>
+<tr><td>Контур 4</td><td>Наблюдаемость, оповещения и runbook, дрейф с проверкой порога, детерминированный режим, SDD-backfill</td><td>2.4</td></tr>
+<tr><td>Контур 5</td><td>Карта рисков по подкатегориям NIST AI RMF и NIST AI 600-1, шкалы и основания оценки</td><td>2.5</td></tr>
+<tr><td>Что ИИ-агент сделал плохо</td><td>Ошибки агента разработки, причины, компромиссы и коммиты, где они видны</td><td>3</td></tr>
+<tr><td>Журнал</td><td>Точки проверки G11–G13, критерии итоговой защиты G13</td><td>4</td></tr>
 </table>
 </main></body></html>
