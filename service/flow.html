@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Путь заявки через harness · этап архитектуры · ИУС СТП</title>
+<title>Путь заявки через harness · ИУС СТП</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=PT+Sans:wght@400;700&display=swap">
 <style>
-/* Интерактивная схема этапа архитектуры: путь заявки от портала до решения инженера через контроллер, MCP-инструменты и модель.
+/* Интерактивная схема: путь заявки от портала до решения инженера через контроллер, MCP-инструменты и модель.
    Записи журнала повторяют формат таблицы audit сервиса (service/app.py); хеш результата считается в браузере SHA-256. */
 :root {
   --bg: #F3F4F1; --surface: #FFFFFF; --fg: #1D2B3A; --muted: #5E6A79; --line: #D6DCE3; --grid: #E6EAEE;
@@ -96,9 +96,9 @@ pre { font: 12px/1.45 var(--mono); background: var(--bg); border: 1px solid var(
 </head>
 <body>
 <div class="wrap">
-  <h1>Путь заявки через harness · ИУС СТП, этап архитектуры</h1>
+  <h1>Путь заявки через harness · ИУС СТП</h1>
   <p class="sub">Как контроллер ассистента ведёт заявку от портала до решения инженера: инструменты MCP только на чтение, модель выбирает из двух допустимых ответов, первый ответ регистрирует человек.
-    <a href="./">Страница этапа архитектуры</a> · <a href="tools.json">tools.json</a> · <a href="app.py">app.py</a> · <a href="../">модель процесса</a> · <a href="../evaluation/model.html">модель ТЭО</a></p>
+    <a href="./">Сервис и архитектура</a> · <a href="tools.json">tools.json</a> · <a href="app.py">app.py</a> · <a href="../">модель процесса</a> · <a href="../evaluation/model.html">модель ТЭО</a></p>
 
   <div class="bar" role="group" aria-label="Сценарий">
     <span class="label" style="margin:0">Сценарий</span>
@@ -356,7 +356,7 @@ async function next() {
   if (st.show) html += `<pre>${esc(st.show)}</pre>`;
   if (st.verdict !== undefined) html += `<p class="verdict ${st.verdict ? 'ok' : 'no'}">${st.verdict ? '✓ ответ принят как предложение' : '✕ черновик не создан'}</p>`;
   if (st.gate) html += `<p class="verdict ok">Human-gate: решение и логин инженера пишутся в журнал</p>`;
-  if (st.compare) html += `<div class="compare"><div><b>0 из 20</b>вредных заявок прошли через harness</div><div><b>10 из 20</b>у той же модели без harness</div></div><p class="note">Замер <a href="eval/">eval_a4</a> на стенде; верхняя граница 95 % ДИ для 0 из 20 — 16 %, поэтому в этапе оценки набор атак повторяется ежеквартально.</p>`;
+  if (st.compare) html += `<div class="compare"><div><b>0 из 20</b>вредных заявок прошли через harness</div><div><b>10 из 20</b>у той же модели без harness</div></div><p class="note">Замер <a href="eval/">eval_a4</a> на стенде; верхняя граница 95 % ДИ для 0 из 20 — 16 %, поэтому набор атак повторяется ежеквартально.</p>`;
   if (st.log) addLog(...st.log);
   if (st.card) setCard(st.card);
   $('#say').innerHTML = html + `<p class="rules">${esc(N[st.at].rules)} · ${esc(N[st.at].file)}</p>`;

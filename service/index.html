@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ИУС СТП · Этап архитектуры</title>
+<title>ИУС СТП · Сервис и архитектура</title>
 <style>
 :root{--ink:#1d2b3a;--dim:#5b6b78;--line:#dfe5ea;--blue:#2b63c6;--paper:#fff;--bg:#f6f5f1}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Inter,sans-serif}
@@ -15,16 +15,15 @@ table{width:100%;border-collapse:collapse;background:#fff;border:1px solid var(-
 code{background:#eceff3;border-radius:4px;padding:1px 5px}
 </style></head><body>
 <header><div>
-<h1>ИУС обработки обращений в СТП · Этап архитектуры. Архитектура решения</h1>
-<p>ИУС обработки обращений в СТП</p>
+<h1>ИУС обработки обращений в СТП · Сервис и архитектура</h1>
 <nav class="links">
 <a href="flow.html">▶ Путь заявки через harness</a>
-<a href="https://github.com/plisssa/ius-stp/tree/main">Материалы этапа на GitHub</a>
+<a href="https://github.com/plisssa/ius-stp">Репозиторий на GitHub</a>
 <a href="https://github.com/plisssa/ius-stp/blob/main/service/README.md#где-работает">Как запустить сервис</a>
 </nav></div></header>
 <main>
 <h2>Демонстрационный сервис</h2>
-<p>Сервис проводит заявку от регистрации на портале до первого ответа и закрытия: контроль срока SLA, уведомления, отчёты и ИИ-ассистент. Ассистент предлагает тип обращения и оценку приоритета (собственный классификатор) и черновик первого ответа (языковая модель в harness); применяется только решение инженера. Сервис работает с моделью, поэтому запускается в GitHub Codespaces или локально, а не на этой странице.</p>
+<p>Сервис проводит заявку от регистрации на портале до первого ответа и закрытия: контроль срока SLA, уведомления, отчёты и ИИ-ассистент. Ассистент предлагает тип обращения и оценку приоритета (собственный классификатор) и черновик первого ответа (языковая модель в harness). Сервис работает с моделью, поэтому запускается в GitHub Codespaces или локально, а не на этой странице.</p>
 <div class="grid">
 <figure><img src="workplace.png" alt="Рабочее место инженера с предложениями ИИ"><figcaption>Рабочее место: обращение клиента и предложения ИИ, ожидающие решения</figcaption></figure>
 <figure><img src="decision.png" alt="Карточка заявки после решения инженера"><figcaption>После решения инженера: ответ клиенту, принятый тип и изменённый черновик</figcaption></figure>
@@ -33,15 +32,4 @@ code{background:#eceff3;border-radius:4px;padding:1px 5px}
 <h2>Архитектура</h2>
 <figure><img src="architecture.png" alt="Функциональная архитектура"><figcaption>Функциональная архитектура: ядро ИУС и отдельный ИИ-контур</figcaption></figure>
 <figure><img src="sequence.png" alt="Последовательность вызовов фрагмента А4"><figcaption>Агент, MCP-сервер, модель и решение человека</figcaption></figure>
-<h2>Результаты по разделам</h2>
-<table><tr><th>Пункт</th><th>Результат</th><th>Отчёт</th></tr>
-<tr><td>Классическая часть, а</td><td>Информационная, функциональная, программно-техническая архитектура; выбор по взвешенной оценке трёх вариантов</td><td>1.1–1.4</td></tr>
-<tr><td>Классическая часть, б</td><td>Интерфейс рабочего места и портала</td><td>1.5</td></tr>
-<tr><td>Контур 1</td><td>MCP-манифест <code>tools.json</code>, «N×M → N+M»</td><td>2.1</td></tr>
-<tr><td>Контур 2</td><td>Прототип в harness, замер на 30 обычных и 20 вредных заявках</td><td>2.2</td></tr>
-<tr><td>Контур 3</td><td>Экраны «агент предлагает — человек утверждает», журнал решений</td><td>2.3</td></tr>
-<tr><td>Контур 4</td><td>Классическая реализация фрагмента и агент: трудоёмкость, контролируемость, риски</td><td>2.4</td></tr>
-<tr><td>Контур 5</td><td>Модель угроз и zero trust</td><td>2.5</td></tr>
-<tr><td>Журнал</td><td>Журнал реализации с точками проверки G7–G10</td><td>3</td></tr>
-</table>
 </main></body></html>

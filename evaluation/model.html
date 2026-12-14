@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Интерактивная модель ТЭО · этап оценки · ИУС СТП</title>
+<title>Интерактивная модель ТЭО · ИУС СТП</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@500;600&family=PT+Sans:wght@400;700&display=swap">
 <style>
 /* Интерактивная модель ТЭО: калькулятор, Монте-Карло, карта рисков, запас по нагрузке. Расчёт — web/teo-model.js (перенос teo.py). */
@@ -101,7 +101,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
 <body>
 <div class="wrap">
 <header>
-  <h1>Интерактивная модель ТЭО · ИУС СТП, этап оценки</h1>
+  <h1>Интерактивная модель ТЭО · ИУС СТП</h1>
   <p class="sub">Расчёт повторяет <a href="teo/teo.py">teo/teo.py</a> и <a href="teo/ТЭО_ИУС_СТП.xlsx">Excel</a> до рубля (<a href="web/check_model.js">проверка</a>) ·
     <a href="./">страница проекта</a> · <a href="../">модель процесса</a> · <a href="../service/flow.html">путь заявки через harness</a></p>
 </header>
@@ -165,7 +165,7 @@ td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
       </div>
       <div class="chart" id="risk-chart"><div class="tip"></div></div>
       <div class="risklist" id="risklist"></div>
-      <p class="note">Шкалы 1–5 с критериями — в отчёте, подраздел 2.5. Оценка: до 4 — низкий, 5–9 — средний, 10–15 — высокий, от 16 — критический. Данные — <a href="risks/risks.json">risks/risks.json</a>.</p>
+      <p class="note">Шкалы 1–5 с критериями — в evaluation/risks/risks.json. Оценка: до 4 — низкий, 5–9 — средний, 10–15 — высокий, от 16 — критический. Данные — <a href="risks/risks.json">risks/risks.json</a>.</p>
     </div>
     <aside class="card det" id="risk-det" aria-live="polite"><p class="note" style="margin:0">Щёлкните по риску — здесь появятся источник (Map), измерение (Measure), меры (Manage), подкатегории NIST AI RMF и основание оценки после мер.</p></aside>
   </div>
