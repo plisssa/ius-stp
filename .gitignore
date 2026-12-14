@@ -6,3 +6,5 @@
 .vscode/
 __pycache__/
 .claude/
+# PDF отчётов и презентаций не хранятся: в репозитории — файлы Word и PowerPoint
+stage3/*.pdf
