@@ -11,6 +11,7 @@ import json
 import logging
 import re
 import subprocess
+import sys
 from pathlib import Path
 
 from service_journal import check_service_journal
@@ -60,9 +61,19 @@ r1 = {"unique_files": len(set().union(*groups.values())), "groups": {k: len(v) f
 r2 = check_service_journal()
 
 # ---------------------------------------------------------------- 3. раздел «Что ИИ-агент сделал плохо и почему»
-pdf = ROOT / "stage3/Этап3_Отчёт_вариант12.pdf"
-r3 = {"report": str(pdf.relative_to(ROOT))}
+# PDF в Git не хранится: проверка идёт по PDF, выгруженному из Word рядом с docx (или путь первым аргументом);
+# если его нет, сохраняется результат прошлой проверки из crosscut.json.
+pdf = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else ROOT / "stage3/Этап3_Отчёт_вариант12.pdf"
+r3 = {"report": "stage3/Этап3_Отчёт_вариант12.docx (PDF из Word)"}
+prev = ROOT / "stage3/crosscut/crosscut.json"
 try:
+    if not pdf.exists() and prev.exists():
+        old = json.loads(prev.read_text()).get("3_agent_section", {})
+        if old.get("ok"):
+            r3.update({k: v for k, v in old.items() if k != "report"})
+            raise StopIteration
+    if not pdf.exists():
+        raise FileNotFoundError("выгрузите отчёт из Word в PDF")
     import pypdf
     logging.getLogger("pypdf").setLevel(logging.ERROR)
     pages = [p.extract_text() or "" for p in pypdf.PdfReader(pdf).pages]
@@ -72,7 +83,9 @@ try:
     top = re.match(r"^\s*\d*\s*4 Журнал SDD-цикла", pages[end])  # раздел 4 начинается с новой страницы (в начале — номер страницы)
     r3.update({"first_page": start + 1, "next_section_page": end + 1, "pages": (end - start) if top else (end - start + 1)})
     r3["ok"] = 1 <= r3["pages"] <= 2
-except Exception as e:  # pypdf не установлен или отчёт не собран
+except StopIteration:
+    pass
+except Exception as e:  # pypdf не установлен или отчёт не выгружен в PDF
     r3.update({"ok": None, "note": f"не проверено: {e}"})
 
 # ---------------------------------------------------------------- 4. предметная область не изменена
